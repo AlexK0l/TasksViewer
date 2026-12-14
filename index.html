@@ -108,7 +108,7 @@
 function moveCard(board, cardId, columnId, beforeId=null) {
   const from=board.columns.find(c=>c.cards.some(t=>t.id===cardId));
   const to=board.columns.find(c=>c.id===columnId);
-  if(!from||!to||beforeId===cardId)return false;
+  if(!from||!to||beforeId===cardId||(from!==to&&to.cards.length>=2000))return false;
   const index=from.cards.findIndex(t=>t.id===cardId);
   const card=from.cards.splice(index,1)[0];
   const target=beforeId===null?-1:to.cards.findIndex(t=>t.id===beforeId);
@@ -143,7 +143,7 @@ let generation=0,acknowledged=0,pending=null,epoch=0,lastSyncError="",legacyStat
 function banner(msg){$("banner").textContent=msg;$("banner").hidden=false}
 function dirty(){return generation!==acknowledged||pending!==null}
 function writable(){return !REMOTE||(loaded&&!loading&&!conflict&&!authLost&&!!me&&(scope==="personal"||me.role!=="viewer"))}
-function status(text,kind=""){$("sync-status").textContent=text;$("sync-status").dataset.state=kind}
+function syncStatus(text,kind=""){$("sync-status").textContent=text;$("sync-status").dataset.state=kind}
 function updateAccess(){
   document.documentElement.dataset.readonly=String(!writable());
   $("workspace-layout").inert=REMOTE&&(!loaded||loading);
@@ -151,9 +151,9 @@ function updateAccess(){
   $("import").disabled=!writable();
   $("space-scope").disabled=REMOTE&&(!loaded||loading||dirty()||!!draft);
   $("members-link").hidden=!REMOTE||me?.role!=="admin";
-  $("legacy-import").hidden=!REMOTE||!legacyState?.boards.length;
+  $("legacy-import").hidden=!REMOTE||me?.role!=="admin"||!legacyState?.boards.length;
   if(REMOTE){
-    $("space-label").textContent=me?me.name:"Рабочее пространство";
+    $("space-label").textContent=me?"Рабочее пространство · "+me.name:"Рабочее пространство";
     $("space-foot").textContent=scope==="shared"?(me?.role==="viewer"?"Общие доски: только просмотр.":"Общие доски доступны сотрудникам. Изменения хранятся на сервере."):"Личные доски доступны только вам. Данные хранятся на сервере.";
   }
 }
@@ -173,7 +173,7 @@ function reportSync(message,{retry=true,reload=false,exportCopy=dirty()}={}){
   $("sync-retry").hidden=!retry;
   $("sync-reload").hidden=!reload;
   $("sync-export").hidden=!exportCopy;
-  status("Не синхронизировано","error");
+  syncStatus("Не синхронизировано","error");
   updateAccess();
 }
 function clearSync(){lastSyncError="";$("sync-alert").hidden=true;}
@@ -203,12 +203,12 @@ async function flush(){
   sending=true;
   const mine=epoch;
   if(!pending)pending={revision,generation,state:snapshot()};
-  remember();status("Сохранение…");
+  remember();syncStatus("Сохранение…");
   try{
     const result=await api(urlFor(),{actor:me.id,revision:pending.revision,state:pending.state});
     if(mine!==epoch)return;
     revision=result.revision;acknowledged=pending.generation;pending=null;
-    remember();clearSync();status(dirty()?"Сохранение…":"Сохранено","ok");
+    remember();clearSync();syncStatus(dirty()?"Сохранение…":"Сохранено","ok");
   }catch(e){
     if(mine!==epoch)return;
     if(e.status===401){authLost=true;reportSync("Сеанс завершён. Скачайте несохранённую копию и войдите снова.",{retry:false});}
@@ -223,12 +223,12 @@ async function loadScope(next,{discard=false}={}){
   if(loading||sending)return;
   if(!discard&&(dirty()||draft)){notify("Сначала сохраните или экспортируйте изменения.");$("space-scope").value=scope;return}
   const previous=scope;
-  loading=true;updateAccess();status("Загрузка…");
+  loading=true;updateAccess();syncStatus("Загрузка…");
   try{
     const data=await api("/api/workspace?scope="+encodeURIComponent(next)+"&actor="+encodeURIComponent(me.id));
     if(discard&&me)try{sessionStorage.removeItem(recoveryKey())}catch{}
     scope=next;epoch++;generation=0;acknowledged=0;pending=null;conflict=false;authLost=false;loaded=true;clearSync();
-    $("space-scope").value=scope;state=emptyState();applyRemote(data);
+    $("space-scope").value=scope;try{sessionStorage.setItem("tasksviewer.scope.v2."+me.id,scope)}catch{}state=emptyState();applyRemote(data);
     if(!discard){
       let recovery=null;
       try{const raw=sessionStorage.getItem(recoveryKey());if(raw)recovery=JSON.parse(raw)}catch{}
@@ -243,7 +243,7 @@ async function loadScope(next,{discard=false}={}){
         }catch{reportSync("Не удалось восстановить черновик. Исходная копия осталась в хранилище вкладки.",{retry:false,exportCopy:false})}
       }
     }
-    resetFilters();if(!lastSyncError)status(dirty()?"Сохранение…":"Сохранено","ok");
+    resetFilters();if(!lastSyncError)syncStatus(dirty()?"Сохранение…":"Сохранено","ok");
   }catch(e){
     scope=previous;$("space-scope").value=scope;
     if(e.status===401||e.status===403){authLost=true;reportSync("Вход завершён или учётная запись изменена. Войдите заново.",{retry:false});}
@@ -256,7 +256,7 @@ async function boot(){
     const result=await api("/api/me");
     if(me&&me.id!==result.user.id){authLost=true;reportSync("Учётная запись изменилась. Войдите заново.",{retry:false});return}
     me=result.user;
-    if(!loaded)await loadScope(scope);
+    if(!loaded){try{if(sessionStorage.getItem("tasksviewer.scope.v2."+me.id)==="personal")scope="personal"}catch{}await loadScope(scope)}
   }catch(e){if(e.status===401){authLost=true;reportSync("Вход завершён. Откройте страницу входа.",{retry:false})}else reportSync("Сервер недоступен. Повторите попытку.",{retry:true})}
   finally{booting=false}
 }
@@ -274,7 +274,7 @@ async function tick(){
     const data=await api(urlFor(base));
     if(mine!==epoch||gen!==generation||dirty()||loading||draft||dragged)return;
     if(data)applyRemote(data);else if(roleChanged)render();
-    clearSync();status("Сохранено","ok");
+    clearSync();syncStatus("Сохранено","ok");
   }catch(e){
     if(mine!==epoch||gen!==generation||dirty()||loading)return;
     if(e.status===401||e.status===403){authLost=true;reportSync("Сеанс завершён. Войдите снова.",{retry:false});}
@@ -288,7 +288,7 @@ try{
 }catch(e){if(!REMOTE){state=initial();storageBlocked=true;banner("Не удалось прочитать сохранённые данные. Исходное хранилище не будет перезаписано.");}else banner("Старые локальные данные не удалось прочитать. Они не удалены.");}
 function save(){
   if(REMOTE){
-    generation++;remember();status("Сохранение…");void flush();return false;
+    generation++;remember();syncStatus("Сохранение…");void flush();return false;
   }
   if(storageBlocked)return false;
   try{localStorage.setItem(STORE,JSON.stringify(state));return true}
@@ -373,7 +373,7 @@ $("import-file").onchange=async e=>{
   }catch(err){notify("Импорт отклонён: "+err.message)}
 };
 $("legacy-import").onclick=()=>{
-  if(!REMOTE||!writable()||!legacyState)return;
+  if(!REMOTE||!writable()||me?.role!=="admin"||!legacyState)return;
   if(confirm("Добавить "+legacyState.boards.length+" локальных досок в "+(scope==="shared"?"общее":"личное")+" пространство? Повторный перенос создаст копии. Исходные данные останутся в браузере.")){
     try{appendImported(legacyState)}catch(e){notify(e.message)}
   }
@@ -384,7 +384,7 @@ $("sync-retry").onclick=()=>{if(!loaded)void boot();else if(dirty())void flush()
 $("sync-export").onclick=()=>$("export").click();
 $("sync-reload").onclick=()=>{if(draft){notify("Закройте карточку");return}if(!dirty()||confirm("Несохранённые изменения будут отброшены. Вы скачали свою копию?"))void loadScope(scope,{discard:true})};
 if(REMOTE){
-  $("space-scope").hidden=false;$("sync-status").hidden=false;status("Загрузка…");
+  $("space-scope").hidden=false;$("sync-status").hidden=false;syncStatus("Загрузка…");
   window.addEventListener("beforeunload",e=>{if(dirty()||draft){e.preventDefault();e.returnValue=""}});
   window.addEventListener("online",()=>void tick());
   window.addEventListener("pageshow",()=>void tick());
