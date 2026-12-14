@@ -5,6 +5,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const MAX_STATE_BYTES = 5 * 1024 * 1024;
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
+const MEMBER_ROLES = Object.freeze(["admin","editor","viewer"]);
+const SCHEMA_VERSION = 1;
 const MEMBER_COOKIE = "__Host-tasksviewer_member";
 const cookieFlags = "; Path=/; Secure; HttpOnly; SameSite=Strict";
 const clearMemberCookie = MEMBER_COOKIE + "=; Max-Age=0" + cookieFlags;
@@ -49,13 +51,36 @@ function readCookie(header) {
   const value = raw?.slice(MEMBER_COOKIE.length+1) || "";
   return /^[a-f0-9]{64}$/.test(value) ? value : null;
 }
+// SQLite cannot alter an existing CHECK constraint in place. Rebuild only the
+// members table in a transaction, preserving member IDs and all session FKs.
+function migrateMemberRoles(db) {
+  const version=db.prepare("PRAGMA user_version").get().user_version;
+  if(version===SCHEMA_VERSION)return;
+  if(version!==0)throw Error("Unsupported TasksViewer database schema: "+version);
+  db.exec("PRAGMA foreign_keys=OFF");
+  try {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const current=db.prepare("PRAGMA user_version").get().user_version;
+      if(current===0){
+        db.exec("CREATE TABLE members_v2 (id TEXT PRIMARY KEY, login TEXT NOT NULL UNIQUE, name TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('admin','editor','viewer')), password_hash TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)));"+
+          "INSERT INTO members_v2(id,login,name,role,password_hash,enabled) SELECT id,login,name,role,password_hash,enabled FROM members;"+
+          "DROP TABLE members; ALTER TABLE members_v2 RENAME TO members;");
+        if(db.prepare("PRAGMA foreign_key_check").get())throw Error("Member role migration failed foreign-key validation");
+        db.exec("PRAGMA user_version="+SCHEMA_VERSION);
+      }else if(current!==SCHEMA_VERSION)throw Error("Unsupported TasksViewer database schema: "+current);
+      db.exec("COMMIT");
+    }catch(e){db.exec("ROLLBACK");throw e;}
+  }finally{db.exec("PRAGMA foreign_keys=ON");}
+}
 function openStore(filename) {
   const db = new DatabaseSync(filename);
   db.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON");
   db.exec("CREATE TABLE IF NOT EXISTS workspaces (scope TEXT PRIMARY KEY, revision INTEGER NOT NULL CHECK(revision>=0), state TEXT NOT NULL, updated_at TEXT NOT NULL);"+
-    "CREATE TABLE IF NOT EXISTS members (id TEXT PRIMARY KEY, login TEXT NOT NULL UNIQUE, name TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('editor','viewer')), password_hash TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)));"+
+    "CREATE TABLE IF NOT EXISTS members (id TEXT PRIMARY KEY, login TEXT NOT NULL UNIQUE, name TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('admin','editor','viewer')), password_hash TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)));"+
     "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);"+
     "CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at); CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);");
+  try{migrateMemberRoles(db);}catch(e){db.close();throw e;}
   const select = db.prepare("SELECT revision,state,updated_at FROM workspaces WHERE scope=?");
   const insert = db.prepare("INSERT OR IGNORE INTO workspaces(scope,revision,state,updated_at) VALUES(?,0,?,?)");
   const update = db.prepare("UPDATE workspaces SET revision=revision+1,state=?,updated_at=? WHERE scope=? AND revision=?");
@@ -87,7 +112,7 @@ function openStore(filename) {
   function listMembers(){return db.prepare("SELECT id,login,name,role,enabled FROM members ORDER BY login").all().map(publicMember);}
   function addMember({login,name,role,hash}){
     login=normalizeLogin(login);
-    if(!validLogin(login)||typeof name!=="string"||!name.trim()||name.trim().length>80||!["editor","viewer"].includes(role)||!/^scrypt:[a-f0-9]{32}:[a-f0-9]{128}$/.test(hash))throw Error("Некорректные данные сотрудника");
+    if(!validLogin(login)||typeof name!=="string"||!name.trim()||name.trim().length>80||!MEMBER_ROLES.includes(role)||!/^scrypt:[a-f0-9]{32}:[a-f0-9]{128}$/.test(hash))throw Error("Некорректные данные сотрудника");
     if(db.prepare("SELECT count(*) n FROM members").get().n>=100)throw Error("Достигнут лимит сотрудников");
     if(memberByLogin.get(login))throw Error("Логин уже занят");
     const id=crypto.randomUUID();
@@ -100,7 +125,7 @@ function openStore(filename) {
     const enabled=changes.enabled===undefined?current.enabled:changes.enabled;
     const role=changes.role===undefined?current.role:changes.role;
     const hash=changes.hash===undefined?current.password_hash:changes.hash;
-    if(![0,1].includes(enabled)||!["editor","viewer"].includes(role)||!/^scrypt:[a-f0-9]{32}:[a-f0-9]{128}$/.test(hash))throw Error("Некорректные параметры");
+    if(![0,1].includes(enabled)||!MEMBER_ROLES.includes(role)||!/^scrypt:[a-f0-9]{32}:[a-f0-9]{128}$/.test(hash))throw Error("Некорректные параметры");
     db.exec("BEGIN IMMEDIATE");
     try {
       db.prepare("UPDATE members SET enabled=?,role=?,password_hash=? WHERE id=?").run(enabled,role,hash,id);
@@ -171,6 +196,15 @@ function selfTest(){
     assert.equal(store.read(workspaceScope(b,"personal")).state.boards.length,0);
     const cookie=store.session(a.id,hash).split(";")[0];
     assert.equal(store.memberSession(cookie).id,a.id);
+    assert.equal(store.editMember(a.id,{role:"admin"}).role,"admin");
+    assert.equal(store.memberSession(cookie).role,"admin");
+    assert.equal(mayWrite(store.memberSession(cookie),"shared"),true);
+    assert.equal(store.editMember(a.id,{role:"viewer"}).role,"viewer");
+    assert.equal(store.memberSession(cookie).role,"viewer");
+    assert.equal(mayWrite(store.memberSession(cookie),"shared"),false);
+    assert.throws(()=>store.editMember(a.id,{role:"owner"}));
+    assert.equal(store.addMember({login:"manager",name:"Manager",role:"admin",hash}).role,"admin");
+    assert.throws(()=>store.addMember({login:"admin",name:"Reserved",role:"admin",hash}));
     store.editMember(a.id,{enabled:0});assert.equal(store.memberSession(cookie),null);
     store.editMember(a.id,{enabled:1});const cookie2=store.session(a.id,hash).split(";")[0];
     store.logout(cookie2);assert.equal(store.memberSession(cookie2),null);
@@ -178,8 +212,34 @@ function selfTest(){
     store.close();store=openStore(file);
     assert.equal(store.read("shared").state.boards[0].title,"Board");
     const restored=openStore(path.join(dir,"backup.sqlite"));
-    try{assert.equal(restored.read("shared").revision,1);assert.equal(restored.listMembers().length,2);}finally{restored.close();}
-    console.log("SQLite: persistence, stale writes, idempotency, validation, roles, private spaces, revocation and backup passed");
+    try{assert.equal(restored.read("shared").revision,1);assert.equal(restored.listMembers().length,3);assert.equal(restored.memberByLogin("manager").role,"admin");}finally{restored.close();}
+    // Exercise a database made by the previous deployed version.
+    const oldFile=path.join(dir,"legacy.sqlite"),old=new DatabaseSync(oldFile);
+    const oldId="old-member",oldToken=crypto.randomBytes(32).toString("hex");
+    try {
+      old.exec("PRAGMA foreign_keys=ON;"+
+        "CREATE TABLE members (id TEXT PRIMARY KEY, login TEXT NOT NULL UNIQUE, name TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('editor','viewer')), password_hash TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)));"+
+        "CREATE TABLE sessions (token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,expires_at INTEGER NOT NULL);"+
+        "CREATE TABLE workspaces (scope TEXT PRIMARY KEY, revision INTEGER NOT NULL CHECK(revision>=0), state TEXT NOT NULL, updated_at TEXT NOT NULL);");
+      old.prepare("INSERT INTO members VALUES(?,?,?,?,?,?)").run(oldId,"legacy","Legacy","editor",hash,1);
+      old.prepare("INSERT INTO sessions VALUES(?,?,?)").run(tokenHash(oldToken),oldId,Date.now()+60000);
+      old.prepare("INSERT INTO workspaces VALUES(?,?,?,?)").run("personal:"+oldId,7,canonicalState(example),new Date().toISOString());
+    }finally{old.close();}
+    const migrated=openStore(oldFile);
+    try {
+      assert.equal(migrated.db.prepare("PRAGMA user_version").get().user_version,SCHEMA_VERSION);
+      assert.equal(migrated.memberByLogin("legacy").password_hash,hash);
+      const oldCookie=MEMBER_COOKIE+"="+oldToken;
+      assert.equal(migrated.memberSession(oldCookie).role,"editor");
+      assert.equal(migrated.read("personal:"+oldId).revision,7);
+      assert.equal(migrated.read("personal:"+oldId).state.boards[0].title,"Board");
+      migrated.editMember(oldId,{role:"admin"});
+      assert.equal(migrated.memberSession(oldCookie).role,"admin");
+      assert.equal(migrated.db.prepare("PRAGMA foreign_key_check").all().length,0);
+    }finally{migrated.close();}
+    const reopened=openStore(oldFile);
+    try{assert.equal(reopened.memberByLogin("legacy").role,"admin");assert.equal(reopened.read("personal:"+oldId).revision,7);}finally{reopened.close();}
+    console.log("SQLite: persistence, stale writes, validation, delegated admins, legacy schema migration, sessions, private spaces and backup passed");
   }finally{if(store)store.close();fs.rmSync(dir,{recursive:true,force:true});}
 }
 if(require.main===module){
