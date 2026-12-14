@@ -28,11 +28,17 @@ unset CONFIRM
 BACKUP="$(mktemp -d /root/tasksviewer-auth.XXXXXX)"
 cp -a "$CONF" "$BACKUP/tasksviewer.caddy"
 switched=0
+stage="create credentials"
 rollback() {
     rc=$?
     if [[ "$rc" != 0 ]]; then
         set +e
         unset PASS
+        echo "ERROR: migration stopped at stage: $stage (exit $rc)" >&2
+        if [[ -f "$UNIT" ]]; then
+            systemctl status tasksviewer.service --no-pager -l >&2 || true
+            journalctl -u tasksviewer.service -n 30 --no-pager >&2 || true
+        fi
         if [[ "$switched" == 1 ]]; then
             cp -a "$BACKUP/tasksviewer.caddy" "$CONF"
             if ! caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile || ! systemctl reload caddy; then
@@ -54,6 +60,7 @@ trap rollback EXIT
     printf '%s' "$PASS" | "$NODE" "$APP/server.cjs" --init-password
 } > "$ENV"
 chmod 600 "$ENV"
+stage="create systemd unit"
 cat > "$UNIT" <<EOF
 [Unit]
 Description=TasksViewer password-protected web application
@@ -78,23 +85,29 @@ WantedBy=multi-user.target
 EOF
 chmod 644 "$UNIT"
 systemctl daemon-reload
+stage="start systemd service"
 systemctl enable --now tasksviewer.service
 
+stage="local login page"
 LOCAL="http://127.0.0.1:$PORT"
 code=""
 for attempt in $(seq 1 10); do
-    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 -H "Host: $HOST" "$LOCAL/login" || true)"
+    code="$(curl --noproxy '*' -s -o /dev/null -w '%{http_code}' --max-time 3 -H "Host: $HOST" "$LOCAL/login" || true)"
     [[ "$code" == 200 ]] && break
     sleep 1
 done
-[[ "$code" == 200 ]]
-[[ "$(curl -fsS -o /dev/null -w '%{http_code}' -H "Host: $HOST" "$LOCAL/")" == 303 ]]
+[[ "$code" == 200 ]] || { echo "Expected HTTP 200 on local /login, received: $code" >&2; exit 1; }
+stage="local authentication redirect"
+code="$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' --max-time 5 -H "Host: $HOST" "$LOCAL/")"
+[[ "$code" == 303 ]] || { echo "Expected HTTP 303 on local /, received: $code" >&2; exit 1; }
 # Check the actual configured password without exposing it in process arguments.
-code="$(printf '%s' "$PASS" | curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -H "Host: $HOST" -H "Origin: https://$HOST" --data-urlencode 'password@-' "$LOCAL/api/auth/login")"
+stage="local password verification"
+code="$(printf '%s' "$PASS" | curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' --max-time 5 -H "Host: $HOST" -H "Origin: https://$HOST" --data-urlencode 'password@-' "$LOCAL/api/auth/login")"
 unset PASS
-[[ "$code" == 303 ]] || { echo "Password verification failed"; exit 1; }
+[[ "$code" == 303 ]] || { echo "Password verification failed: HTTP $code"; exit 1; }
 
 # Replace only the TasksViewer site block; leave other sites untouched.
+stage="configure Caddy reverse proxy"
 switched=1
 cat > "$CONF" <<EOF
 $HOST {
@@ -105,9 +118,14 @@ EOF
 chown root:caddy "$CONF"
 chmod 640 "$CONF"
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+stage="reload Caddy"
 systemctl reload caddy
-[[ "$(curl -fsS -o /dev/null -w '%{http_code}' --max-time 10 "https://$HOST/")" == 303 ]]
-[[ "$(curl -fsS -o /dev/null -w '%{http_code}' --max-time 10 "https://$HOST/login")" == 200 ]]
+stage="HTTPS authentication redirect"
+code="$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' --max-time 10 "https://$HOST/")"
+[[ "$code" == 303 ]] || { echo "Expected HTTP 303 over HTTPS, received: $code" >&2; exit 1; }
+stage="HTTPS login page"
+code="$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' --max-time 10 "https://$HOST/login")"
+[[ "$code" == 200 ]] || { echo "Expected HTTP 200 over HTTPS, received: $code" >&2; exit 1; }
 trap - EXIT
 echo "TasksViewer login ready: https://$HOST"
 echo "Backup: $BACKUP"
