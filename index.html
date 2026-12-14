@@ -83,12 +83,14 @@
 :root[data-theme="dark"] dialog::backdrop{background:#030712b3}
 :root[data-theme="dark"] .toast{background:#334155;color:#f8fafc;box-shadow:0 5px 25px #0005}
 @media(max-width:720px){.topbar{min-height:58px}.topbar .theme-toggle{padding:0;width:40px;height:40px}}
+
+[hidden]{display:none!important}.sync-status{font-size:12px;color:var(--muted);white-space:nowrap}.sync-status[data-state="ok"]{color:#16803c}.sync-status[data-state="error"]{color:var(--danger)}:root[data-theme="dark"] .sync-status[data-state="ok"]{color:#86efac}.sync-alert{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sync-alert span{flex:1;min-width:170px}.sync-alert button{font-size:12px}[data-readonly="true"] .write-action{display:none!important}[data-readonly="true"] .task{cursor:pointer}.topbar #space-scope{font-size:12px;max-width:155px;padding:8px}
 </style>
 </head>
 <body>
-<header class="topbar"><div class="logo"><span class="logo-mark" aria-hidden="true"><i></i><i></i></span>TasksViewer</div><div class="spacer"></div><span class="local">Локальное пространство</span><button id="theme-toggle" class="theme-toggle" type="button" aria-label="Включить тёмную тему" title="Включить тёмную тему"><svg class="theme-moon" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.9 13.35A9 9 0 0 1 10.65 3.1a9 9 0 1 0 10.25 10.25Z"/></svg><svg class="theme-sun" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button><button id="export" class="ghost">Экспорт</button><button id="import" class="ghost">Импорт</button><input id="import-file" type="file" accept=".json,application/json" hidden></header>
-<div id="banner" class="banner" role="alert" hidden></div>
-<div class="layout"><aside class="sidebar" aria-label="Доски"><div class="side-heading">РАБОЧЕЕ ПРОСТРАНСТВО</div><nav id="boards" aria-label="Список досок"></nav><button class="new-board" id="new-board">＋ Новая доска</button><div class="side-foot">Данные хранятся в этом браузере. Экспортируйте резервные копии.</div></aside>
+<header class="topbar"><div class="logo"><span class="logo-mark" aria-hidden="true"><i></i><i></i></span>TasksViewer</div><div class="spacer"></div><span id="space-label" class="local">Локальное пространство</span><select id="space-scope" aria-label="Рабочее пространство" hidden><option value="shared">Общие доски</option><option value="personal">Личные доски</option></select><span id="sync-status" class="sync-status" role="status" hidden></span><button id="members-link" class="ghost" hidden>Сотрудники</button><button id="legacy-import" class="ghost write-action" hidden>Перенести локальные</button><button id="theme-toggle" class="theme-toggle" type="button" aria-label="Включить тёмную тему" title="Включить тёмную тему"><svg class="theme-moon" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.9 13.35A9 9 0 0 1 10.65 3.1a9 9 0 1 0 10.25 10.25Z"/></svg><svg class="theme-sun" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button><button id="export" class="ghost">Экспорт</button><button id="import" class="ghost write-action">Импорт</button><input id="import-file" type="file" accept=".json,application/json" hidden></header>
+<div id="banner" class="banner" role="alert" hidden></div><div id="sync-alert" class="banner sync-alert" hidden><span id="sync-message" role="alert"></span><button id="sync-retry" class="ghost">Повторить</button><button id="sync-export" class="ghost">Скачать свою копию</button><button id="sync-reload" class="ghost">Загрузить с сервера</button></div>
+<div id="workspace-layout" class="layout"><aside class="sidebar" aria-label="Доски"><div class="side-heading">РАБОЧЕЕ ПРОСТРАНСТВО</div><nav id="boards" aria-label="Список досок"></nav><button class="new-board write-action" id="new-board">＋ Новая доска</button><div id="space-foot" class="side-foot">Данные хранятся в этом браузере. Экспортируйте резервные копии.</div></aside>
 <main><div id="board-header" class="board-header"></div><div id="toolbar" class="toolbar"><input id="search" type="search" placeholder="Поиск по задачам…" aria-label="Поиск по задачам"><select id="priority-filter" aria-label="Приоритет"><option value="">Все приоритеты</option><option value="high">Высокий</option><option value="medium">Средний</option><option value="low">Низкий</option><option value="none">Без приоритета</option></select><select id="date-filter" aria-label="Фильтр по сроку"><option value="">Все сроки</option><option value="overdue">Просрочено</option><option value="today">Сегодня</option><option value="has">Со сроком</option></select><button id="reset-filter" class="ghost">Сбросить</button></div><div class="kanban" id="kanban" aria-label="Kanban-доска"></div></main></div>
 <dialog id="task-dialog" aria-labelledby="dialog-title"><div class="dialog-inner"><div class="dialog-top"><h2 id="dialog-title">Карточка задачи</h2><button id="close-dialog" type="button" class="icon" aria-label="Закрыть">✕</button></div>
 <form id="task-form"><div class="form-grid">
@@ -97,9 +99,9 @@
 <label>Колонка<select id="task-column"></select></label><label>Приоритет<select id="task-priority"><option value="none">Без приоритета</option><option value="low">Низкий</option><option value="medium">Средний</option><option value="high">Высокий</option></select></label>
 <label>Срок<input id="task-due" type="date" min="0001-01-01" max="9999-12-31"></label><label>Исполнитель<input id="task-assignee" maxlength="120" placeholder="Имя"></label>
 <label class="full">Метки (через запятую)<input id="task-labels" maxlength="500" placeholder="Дизайн, разработка"></label>
-</div><section class="section"><h3>Чек-лист <span id="check-progress" class="muted"></span></h3><div id="checklist"></div><div class="inline-row"><input type="text" id="check-input" maxlength="300" aria-label="Новый пункт" placeholder="Добавить пункт"><button class="ghost" type="button" id="add-check">Добавить</button></div></section>
-<section class="section"><h3>Комментарии</h3><div id="comments"></div><div class="inline-row"><input type="text" id="comment-input" maxlength="2000" aria-label="Новый комментарий" placeholder="Написать комментарий"><button class="ghost" type="button" id="add-comment">Добавить</button></div></section>
-<div class="actions"><button type="submit" class="primary">Сохранить</button><button id="cancel-task" type="button" class="ghost">Отмена</button><div class="spacer"></div><button id="move-up" type="button" class="ghost" aria-label="Переместить выше">↑</button><button id="move-down" type="button" class="ghost" aria-label="Переместить ниже">↓</button><button id="delete-task" type="button" class="danger">Удалить</button></div></form></div></dialog>
+</div><section class="section"><h3>Чек-лист <span id="check-progress" class="muted"></span></h3><div id="checklist"></div><div class="inline-row write-action"><input type="text" id="check-input" maxlength="300" aria-label="Новый пункт" placeholder="Добавить пункт"><button class="ghost" type="button" id="add-check">Добавить</button></div></section>
+<section class="section"><h3>Комментарии</h3><div id="comments"></div><div class="inline-row write-action"><input type="text" id="comment-input" maxlength="2000" aria-label="Новый комментарий" placeholder="Написать комментарий"><button class="ghost" type="button" id="add-comment">Добавить</button></div></section>
+<div class="actions"><button type="submit" class="primary write-action">Сохранить</button><button id="cancel-task" type="button" class="ghost">Отмена</button><div class="spacer"></div><button id="move-up" type="button" class="ghost write-action" aria-label="Переместить выше">↑</button><button id="move-down" type="button" class="ghost write-action" aria-label="Переместить ниже">↓</button><button id="delete-task" type="button" class="danger write-action">Удалить</button></div></form></div></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <script>
 "use strict";
@@ -134,14 +136,169 @@ const priorityNames={none:"Без приоритета",low:"Низкий",mediu
 const makeCard=title=>({id:uid(),title,description:"",due:"",priority:"none",assignee:"",labels:[],checklist:[],comments:[]});
 const makeBoard=title=>({id:uid(),title,columns:["К выполнению","В работе","На проверке","Готово"].map(title=>({id:uid(),title,cards:[]}))});
 function initial(){const b=makeBoard("Моя первая доска");const a=makeCard("Спланировать первую неделю");a.labels=["Планирование"];a.priority="medium";a.checklist=[{id:uid(),text:"Определить цели",done:false},{id:uid(),text:"Распределить задачи",done:false}];b.columns[0].cards.push(a);const c=makeCard("Познакомиться с TasksViewer");c.description="Откройте карточку, добавьте сроки, метки и чек-лист. Перетащите её в другую колонку.";c.labels=["Старт"];b.columns[1].cards.push(c);return {version:1,active:b.id,boards:[b]}}
-let state,storageBlocked=false;
+const REMOTE=document.documentElement.dataset.server==="1";
+const emptyState=()=>({version:1,active:null,boards:[]});
+let state=emptyState(),storageBlocked=false,me=null,scope="shared",revision=0,loaded=false,loading=false,sending=false,conflict=false,authLost=false,polling=false,booting=false;
+let generation=0,acknowledged=0,pending=null,epoch=0,lastSyncError="",legacyState=null,saveWarning=false;
 function banner(msg){$("banner").textContent=msg;$("banner").hidden=false}
-try{const raw=localStorage.getItem(STORE);state=raw?validateState(JSON.parse(raw)):initial()}catch(e){state=initial();storageBlocked=true;banner("Не удалось прочитать сохранённые данные. Исходное хранилище не будет перезаписано. Используйте экспорт для новых задач.")}
-function save(){if(storageBlocked)return false;try{localStorage.setItem(STORE,JSON.stringify(state));return true}catch(e){banner("Не удалось сохранить данные в браузере. Экспортируйте JSON, чтобы не потерять изменения.");return false}}
+function dirty(){return generation!==acknowledged||pending!==null}
+function writable(){return !REMOTE||(loaded&&!loading&&!conflict&&!authLost&&!!me&&(scope==="personal"||me.role!=="viewer"))}
+function status(text,kind=""){$("sync-status").textContent=text;$("sync-status").dataset.state=kind}
+function updateAccess(){
+  document.documentElement.dataset.readonly=String(!writable());
+  $("workspace-layout").inert=REMOTE&&(!loaded||loading);
+  $("export").disabled=REMOTE&&!loaded;
+  $("import").disabled=!writable();
+  $("space-scope").disabled=REMOTE&&(!loaded||loading||dirty()||!!draft);
+  $("members-link").hidden=!REMOTE||me?.role!=="admin";
+  $("legacy-import").hidden=!REMOTE||!legacyState?.boards.length;
+  if(REMOTE){
+    $("space-label").textContent=me?me.name:"Рабочее пространство";
+    $("space-foot").textContent=scope==="shared"?(me?.role==="viewer"?"Общие доски: только просмотр.":"Общие доски доступны сотрудникам. Изменения хранятся на сервере."):"Личные доски доступны только вам. Данные хранятся на сервере.";
+  }
+}
+function recoveryKey(){return "tasksviewer.unsent.v2."+me.id+"."+scope}
+function remember(){
+  if(!REMOTE||!me)return;
+  try{
+    if(!dirty()){sessionStorage.removeItem(recoveryKey());saveWarning=false;return}
+    sessionStorage.setItem(recoveryKey(),JSON.stringify({revision,generation,acknowledged,pending,state}));
+    saveWarning=false;
+  }catch{saveWarning=true}
+}
+function reportSync(message,{retry=true,reload=false,exportCopy=dirty()}={}){
+  lastSyncError=message;
+  $("sync-message").textContent=message+(saveWarning?" Не удалось сохранить черновик в браузере — скачайте копию.":"");
+  $("sync-alert").hidden=false;
+  $("sync-retry").hidden=!retry;
+  $("sync-reload").hidden=!reload;
+  $("sync-export").hidden=!exportCopy;
+  status("Не синхронизировано","error");
+  updateAccess();
+}
+function clearSync(){lastSyncError="";$("sync-alert").hidden=true;}
+function snapshot(){return {version:1,active:null,boards:JSON.parse(JSON.stringify(state.boards))}}
+async function api(url,data){
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+  try{
+    const options={cache:"no-store",credentials:"same-origin",signal:controller.signal};
+    if(data!==undefined)Object.assign(options,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+    const r=await fetch(url,options);
+    if(r.status===204)return null;
+    const body=await r.json().catch(()=>({}));
+    if(!r.ok){const e=Error(body.error||("HTTP "+r.status));e.status=r.status;throw e}
+    return body;
+  }finally{clearTimeout(timeout)}
+}
+function urlFor(since){return "/api/workspace?scope="+encodeURIComponent(scope)+"&actor="+encodeURIComponent(me.id)+(since===undefined?"":"&since="+since)}
+function applyRemote(data){
+  const next=validateState(data.state),active=state.active;
+  next.active=next.boards.some(b=>b.id===active)?active:(next.boards[0]?.id||null);
+  state=next;revision=data.revision;
+  render();
+}
+async function flush(){
+  if(!REMOTE||!me||!loaded||loading||sending||conflict||authLost||!dirty())return;
+  if(!writable()){conflict=true;reportSync("Нет прав на сохранение. Скачайте свою копию и загрузите данные с сервера.",{retry:false,reload:true});return}
+  sending=true;
+  const mine=epoch;
+  if(!pending)pending={revision,generation,state:snapshot()};
+  remember();status("Сохранение…");
+  try{
+    const result=await api(urlFor(),{actor:me.id,revision:pending.revision,state:pending.state});
+    if(mine!==epoch)return;
+    revision=result.revision;acknowledged=pending.generation;pending=null;
+    remember();clearSync();status(dirty()?"Сохранение…":"Сохранено","ok");
+  }catch(e){
+    if(mine!==epoch)return;
+    if(e.status===401){authLost=true;reportSync("Сеанс завершён. Скачайте несохранённую копию и войдите снова.",{retry:false});}
+    else if([400,403,409].includes(e.status)){conflict=true;remember();reportSync(e.status===409?"Другой пользователь уже изменил это пространство. Ваша версия не перезаписала сервер. Скачайте свою копию перед обновлением.":e.message+" Скачайте свою копию перед обновлением.",{retry:false,reload:true});}
+    else reportSync("Связь с сервером потеряна. Изменения ожидают сохранения.",{retry:true,exportCopy:true});
+  }finally{
+    sending=false;updateAccess();
+    if(mine===epoch&&!lastSyncError&&dirty()&&!conflict&&!authLost)void flush();
+  }
+}
+async function loadScope(next,{discard=false}={}){
+  if(loading||sending)return;
+  if(!discard&&(dirty()||draft)){notify("Сначала сохраните или экспортируйте изменения.");$("space-scope").value=scope;return}
+  const previous=scope;
+  loading=true;updateAccess();status("Загрузка…");
+  try{
+    const data=await api("/api/workspace?scope="+encodeURIComponent(next)+"&actor="+encodeURIComponent(me.id));
+    if(discard&&me)try{sessionStorage.removeItem(recoveryKey())}catch{}
+    scope=next;epoch++;generation=0;acknowledged=0;pending=null;conflict=false;authLost=false;loaded=true;clearSync();
+    $("space-scope").value=scope;state=emptyState();applyRemote(data);
+    if(!discard){
+      let recovery=null;
+      try{const raw=sessionStorage.getItem(recoveryKey());if(raw)recovery=JSON.parse(raw)}catch{}
+      if(recovery){
+        try{
+          const restored=validateState(recovery.state);
+          if(!Number.isSafeInteger(recovery.revision)||recovery.revision<0||!Number.isSafeInteger(recovery.generation)||!Number.isSafeInteger(recovery.acknowledged)||recovery.generation<recovery.acknowledged)throw Error("bad recovery");
+          const p=recovery.pending?{revision:recovery.pending.revision,generation:recovery.pending.generation,state:validateState(recovery.pending.state)}:null;
+          if(p&&(!Number.isSafeInteger(p.revision)||p.revision<0||!Number.isSafeInteger(p.generation)||p.generation>recovery.generation||p.generation<recovery.acknowledged))throw Error("bad pending");
+          state=restored;revision=recovery.revision;generation=recovery.generation;acknowledged=recovery.acknowledged;pending=p;
+          notify("Восстановлены несохранённые изменения");
+        }catch{reportSync("Не удалось восстановить черновик. Исходная копия осталась в хранилище вкладки.",{retry:false,exportCopy:false})}
+      }
+    }
+    resetFilters();if(!lastSyncError)status(dirty()?"Сохранение…":"Сохранено","ok");
+  }catch(e){
+    scope=previous;$("space-scope").value=scope;
+    if(e.status===401||e.status===403){authLost=true;reportSync("Вход завершён или учётная запись изменена. Войдите заново.",{retry:false});}
+    else reportSync("Не удалось загрузить серверные данные. Повторите попытку.",{retry:true,reload:loaded});
+  }finally{loading=false;render();if(dirty()&&!conflict&&!authLost)void flush()}
+}
+async function boot(){
+  if(loading||booting)return;booting=true;
+  try{
+    const result=await api("/api/me");
+    if(me&&me.id!==result.user.id){authLost=true;reportSync("Учётная запись изменилась. Войдите заново.",{retry:false});return}
+    me=result.user;
+    if(!loaded)await loadScope(scope);
+  }catch(e){if(e.status===401){authLost=true;reportSync("Вход завершён. Откройте страницу входа.",{retry:false})}else reportSync("Сервер недоступен. Повторите попытку.",{retry:true})}
+  finally{booting=false}
+}
+async function tick(){
+  if(!REMOTE||loading||sending||polling||conflict||authLost)return;
+  if(!me||!loaded){await boot();return}
+  if(dirty()){await flush();return}
+  if(draft||dragged)return;
+  polling=true;const mine=epoch,base=revision,gen=generation;
+  try{
+    const profile=await api("/api/me");
+    if(mine!==epoch||gen!==generation||dirty()||loading||draft||dragged)return;
+    if(profile.user.id!==me.id){authLost=true;reportSync("Учётная запись изменилась. Войдите заново.",{retry:false});return}
+    const roleChanged=me.role!==profile.user.role;me=profile.user;updateAccess();
+    const data=await api(urlFor(base));
+    if(mine!==epoch||gen!==generation||dirty()||loading||draft||dragged)return;
+    if(data)applyRemote(data);else if(roleChanged)render();
+    clearSync();status("Сохранено","ok");
+  }catch(e){
+    if(mine!==epoch||gen!==generation||dirty()||loading)return;
+    if(e.status===401||e.status===403){authLost=true;reportSync("Сеанс завершён. Войдите снова.",{retry:false});}
+    else reportSync("Нет связи с сервером.",{retry:true,exportCopy:false});
+  }finally{polling=false}
+}
+try{
+  const raw=localStorage.getItem(STORE);
+  if(raw)legacyState=validateState(JSON.parse(raw));
+  if(!REMOTE)state=legacyState||initial();
+}catch(e){if(!REMOTE){state=initial();storageBlocked=true;banner("Не удалось прочитать сохранённые данные. Исходное хранилище не будет перезаписано.");}else banner("Старые локальные данные не удалось прочитать. Они не удалены.");}
+function save(){
+  if(REMOTE){
+    generation++;remember();status("Сохранение…");void flush();return false;
+  }
+  if(storageBlocked)return false;
+  try{localStorage.setItem(STORE,JSON.stringify(state));return true}
+  catch(e){banner("Не удалось сохранить данные в браузере. Экспортируйте JSON, чтобы не потерять изменения.");return false}
+}
 let toastTimer;
 function notify(msg){$("toast").textContent=msg;$("toast").hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").hidden=true,2600)}
 function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node}
 function button(text,cls,fn,label){const b=el("button",cls,text);b.type="button";if(label)b.setAttribute("aria-label",label);b.addEventListener("click",fn);return b}
+function writeButton(text,cls,fn,label){return button(text,cls+" write-action",()=>{if(writable())fn()},label)}
 const board=()=>state.boards.find(b=>b.id===state.active);
 function findCard(id,b=board()){if(!b)return null;for(const col of b.columns){const card=col.cards.find(t=>t.id===id);if(card)return {card,col}}return null}
 function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
@@ -150,47 +307,92 @@ function filters(){return {q:$("search").value.trim().toLocaleLowerCase(),p:$("p
 function matches(t){const {q,p,d}=filters();return (!q||[t.title,t.description,t.assignee,...t.labels,...t.checklist.map(x=>x.text)].join(" ").toLocaleLowerCase().includes(q))&&(!p||t.priority===p)&&(!d||(d==="overdue"?t.due&&t.due<today():d==="today"?t.due===today():!!t.due))}
 function resetFilters(){$("search").value="";$("priority-filter").value="";$("date-filter").value=""}
 function namePrompt(title,old="",max=120){const value=prompt(title,old);if(value===null)return null;const clean=value.trim();if(!clean||clean.length>max){notify("Введите название длиной до "+max+" символов.");return null}return clean}
-function changed(msg){const ok=save();render();if(msg)notify(msg+(ok?"":" — не сохранено на диск"))}
-function newBoard(){const title=namePrompt("Название новой доски");if(!title)return;if(state.boards.length>=100){notify("Достигнут предел досок");return}const b=makeBoard(title);state.boards.push(b);state.active=b.id;resetFilters();changed("Доска создана")}
-function render(){const nav=$("boards");nav.replaceChildren();for(const b of state.boards){const btn=button(b.title,"board-link"+(b.id===state.active?" active":""),()=>{state.active=b.id;resetFilters();changed()});if(b.id===state.active)btn.setAttribute("aria-current","page");nav.append(btn)}
+function changed(msg){const ok=save();render();if(msg)notify(msg+(REMOTE?" · синхронизация":ok?"":" — не сохранено на диск"))}
+function newBoard(){if(!writable())return;const title=namePrompt("Название новой доски");if(!title)return;if(state.boards.length>=100){notify("Достигнут предел досок");return}const b=makeBoard(title);state.boards.push(b);state.active=b.id;resetFilters();changed("Доска создана")}
+function render(){updateAccess();const nav=$("boards");nav.replaceChildren();for(const b of state.boards){const btn=button(b.title,"board-link"+(b.id===state.active?" active":""),()=>{state.active=b.id;resetFilters();render()});if(b.id===state.active)btn.setAttribute("aria-current","page");nav.append(btn)}
 const b=board(),head=$("board-header");head.replaceChildren();$("toolbar").hidden=!b;$("toolbar").style.display=b?"":"none";
-if(!b){const empty=el("div","empty");empty.append(el("h2","","Создайте первую доску"),el("p","","Организуйте задачи по этапам работы."),button("Создать доску","primary",newBoard));$("kanban").replaceChildren(empty);return}
-const tasks=b.columns.flatMap(c=>c.cards),heading=el("div","heading");heading.append(el("div","eyebrow","ДОСКА ПРОЕКТА"),el("h1","",b.title),el("p","subline",tasks.length+" задач · "+b.columns.length+" колонок"));head.append(heading,button("Переименовать","ghost",()=>{const title=namePrompt("Название доски",b.title);if(title){b.title=title;changed()}}),button("Удалить доску","ghost danger",()=>{if(confirm("Удалить доску «"+b.title+"» со всеми задачами?")){state.boards=state.boards.filter(x=>x.id!==b.id);state.active=state.boards[0]?.id||null;resetFilters();changed("Доска удалена")}}));renderColumns()}
+if(!b){const empty=el("div","empty");empty.append(el("h2","",writable()?"Создайте первую доску":"Досок пока нет"),el("p","","Организуйте задачи по этапам работы."),writeButton("Создать доску","primary",newBoard));$("kanban").replaceChildren(empty);return}
+const tasks=b.columns.flatMap(c=>c.cards),heading=el("div","heading");heading.append(el("div","eyebrow","ДОСКА ПРОЕКТА"),el("h1","",b.title),el("p","subline",tasks.length+" задач · "+b.columns.length+" колонок"));head.append(heading,writeButton("Переименовать","ghost",()=>{const title=namePrompt("Название доски",b.title);if(title){b.title=title;changed()}}),writeButton("Удалить доску","ghost danger",()=>{if(confirm("Удалить доску «"+b.title+"» со всеми задачами?")){state.boards=state.boards.filter(x=>x.id!==b.id);state.active=state.boards[0]?.id||null;resetFilters();changed("Доска удалена")}}));renderColumns()}
 let dragged=null;
 function clearDrag(){dragged=null;document.querySelectorAll(".dragging,.drop-target,.drop-before").forEach(n=>n.classList.remove("dragging","drop-target","drop-before"))}
-function drop(col,before=null){const b=board();const id=dragged;if(id&&b&&moveCard(b,id,col,before)){clearDrag();changed("Задача перемещена")}else clearDrag()}
-function cardNode(t,col){const node=el("article","task");node.draggable=true;node.setAttribute("aria-label",t.title);node.dataset.id=t.id;
+function drop(col,before=null){if(!writable()){clearDrag();return}const b=board();const id=dragged;if(id&&b&&moveCard(b,id,col,before)){clearDrag();changed("Задача перемещена")}else clearDrag()}
+function cardNode(t,col){const node=el("article","task");node.draggable=writable();node.setAttribute("aria-label",t.title);node.dataset.id=t.id;
 if(t.labels.length){const tags=el("div","tags");t.labels.forEach(l=>tags.append(el("span","tag",l)));node.append(tags)}
 node.append(button(t.title,"task-title",()=>openTask(col.id,t.id)));
 const meta=el("div","meta");if(t.priority!=="none")meta.append(el("span","chip "+t.priority,priorityNames[t.priority]));if(t.due)meta.append(el("span","chip"+(t.due<today()?" overdue":""),"◷ "+dateText(t.due)));if(t.checklist.length)meta.append(el("span","chip","✓ "+t.checklist.filter(x=>x.done).length+"/"+t.checklist.length));if(t.comments.length)meta.append(el("span","chip","▤ "+t.comments.length));if(t.assignee)meta.append(el("span","chip avatar",t.assignee));if(meta.childNodes.length)node.append(meta);
 node.addEventListener("click",e=>{if(!e.target.closest("button"))openTask(col.id,t.id)});
-node.addEventListener("dragstart",e=>{dragged=t.id;e.dataTransfer.setData("text/plain",t.id);e.dataTransfer.effectAllowed="move";node.classList.add("dragging")});node.addEventListener("dragend",clearDrag);
+node.addEventListener("dragstart",e=>{if(!writable()){e.preventDefault();return}dragged=t.id;e.dataTransfer.setData("text/plain",t.id);e.dataTransfer.effectAllowed="move";node.classList.add("dragging")});node.addEventListener("dragend",clearDrag);
 node.addEventListener("dragover",e=>{if(!dragged||dragged===t.id)return;e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect="move";node.classList.add("drop-before")});node.addEventListener("dragleave",()=>node.classList.remove("drop-before"));node.addEventListener("drop",e=>{if(!dragged)return;e.preventDefault();e.stopPropagation();drop(col.id,t.id)});return node}
 function renderColumns(){const root=$("kanban");const scroll=root.scrollLeft;root.replaceChildren();const b=board();if(!b)return;
 b.columns.forEach((col,i)=>{const panel=el("section","column"),head=el("div","column-head");const visible=col.cards.filter(matches);head.append(el("h2","column-title",col.title),el("span","count",visible.length===col.cards.length?String(col.cards.length):visible.length+"/"+col.cards.length));
-head.append(button("✎","icon",()=>{const title=namePrompt("Название колонки",col.title);if(title){col.title=title;changed()}},"Переименовать колонку "+col.title),button("←","icon",()=>{if(i>0){[b.columns[i-1],b.columns[i]]=[b.columns[i],b.columns[i-1]];changed()}},"Переместить колонку влево"),button("→","icon",()=>{if(i<b.columns.length-1){[b.columns[i+1],b.columns[i]]=[b.columns[i],b.columns[i+1]];changed()}},"Переместить колонку вправо"),button("✕","icon danger",()=>{if(confirm("Удалить колонку «"+col.title+"» и её "+col.cards.length+" задач?")){b.columns=b.columns.filter(c=>c.id!==col.id);changed("Колонка удалена")}},"Удалить колонку "+col.title));
-const cards=el("div","cards");visible.forEach(t=>cards.append(cardNode(t,col)));panel.append(head,cards,button("＋ Добавить карточку","add-card",()=>openTask(col.id)));
+head.append(writeButton("✎","icon",()=>{const title=namePrompt("Название колонки",col.title);if(title){col.title=title;changed()}},"Переименовать колонку "+col.title),writeButton("←","icon",()=>{if(i>0){[b.columns[i-1],b.columns[i]]=[b.columns[i],b.columns[i-1]];changed()}},"Переместить колонку влево"),writeButton("→","icon",()=>{if(i<b.columns.length-1){[b.columns[i+1],b.columns[i]]=[b.columns[i],b.columns[i+1]];changed()}},"Переместить колонку вправо"),writeButton("✕","icon danger",()=>{if(confirm("Удалить колонку «"+col.title+"» и её "+col.cards.length+" задач?")){b.columns=b.columns.filter(c=>c.id!==col.id);changed("Колонка удалена")}},"Удалить колонку "+col.title));
+const cards=el("div","cards");visible.forEach(t=>cards.append(cardNode(t,col)));panel.append(head,cards,writeButton("＋ Добавить карточку","add-card",()=>openTask(col.id)));
 panel.addEventListener("dragover",e=>{if(!dragged)return;e.preventDefault();e.dataTransfer.dropEffect="move";panel.classList.add("drop-target")});panel.addEventListener("dragleave",e=>{if(!panel.contains(e.relatedTarget))panel.classList.remove("drop-target")});panel.addEventListener("drop",e=>{if(!dragged)return;e.preventDefault();drop(col.id)});root.append(panel)});
-root.append(button("＋ Добавить колонку","add-column",()=>{if(b.columns.length>=100){notify("Достигнут предел колонок");return}const title=namePrompt("Название колонки");if(title){b.columns.push({id:uid(),title,cards:[]});changed("Колонка добавлена");root.scrollLeft=root.scrollWidth}}));root.scrollLeft=scroll}
+root.append(writeButton("＋ Добавить колонку","add-column",()=>{if(b.columns.length>=100){notify("Достигнут предел колонок");return}const title=namePrompt("Название колонки");if(title){b.columns.push({id:uid(),title,cards:[]});changed("Колонка добавлена");root.scrollLeft=root.scrollWidth}}));root.scrollLeft=scroll}
 let draft=null;
-function openTask(colId,id=null){const b=board(),col=b?.columns.find(x=>x.id===colId);if(!col)return;const existing=id?findCard(id,b):null;if(id&&!existing)return;if(!id&&col.cards.length>=2000){notify("Достигнут предел карточек");return}const task=existing?JSON.parse(JSON.stringify(existing.card)):makeCard("");draft={boardId:b.id,id,originalColumn:colId,task,offset:0};
-$("dialog-title").textContent=id?"Карточка задачи":"Новая карточка";$("task-title").value=task.title;$("task-desc").value=task.description;$("task-due").value=task.due;$("task-priority").value=task.priority;$("task-assignee").value=task.assignee;$("task-labels").value=task.labels.join(", ");$("task-column").replaceChildren(...b.columns.map(c=>{const o=el("option","",c.title);o.value=c.id;return o}));$("task-column").value=colId;$("check-input").value="";$("comment-input").value="";$("delete-task").hidden=!id;$("move-up").hidden=!id;$("move-down").hidden=!id;renderDraft();$("task-dialog").showModal();$("task-title").focus()}
-function renderDraft(){if(!draft)return;const t=draft.task,cl=$("checklist");cl.replaceChildren();$("check-progress").textContent=t.checklist.length?t.checklist.filter(x=>x.done).length+"/"+t.checklist.length:"";t.checklist.forEach(item=>{const row=el("div","check-row"),check=el("input");check.type="checkbox";check.checked=item.done;check.setAttribute("aria-label",item.text);check.addEventListener("change",()=>{item.done=check.checked;renderDraft()});row.append(check,el("span",item.done?"done":"",item.text),button("✕","icon danger",()=>{t.checklist=t.checklist.filter(x=>x.id!==item.id);renderDraft()},"Удалить пункт "+item.text));cl.append(row)});
+function openTask(colId,id=null){if(!id&&!writable())return;const b=board(),col=b?.columns.find(x=>x.id===colId);if(!col)return;const existing=id?findCard(id,b):null;if(id&&!existing)return;if(!id&&col.cards.length>=2000){notify("Достигнут предел карточек");return}const task=existing?JSON.parse(JSON.stringify(existing.card)):makeCard("");draft={boardId:b.id,id,originalColumn:colId,task,offset:0};
+$("dialog-title").textContent=id?"Карточка задачи":"Новая карточка";$("task-title").value=task.title;$("task-desc").value=task.description;$("task-due").value=task.due;$("task-priority").value=task.priority;$("task-assignee").value=task.assignee;$("task-labels").value=task.labels.join(", ");$("task-column").replaceChildren(...b.columns.map(c=>{const o=el("option","",c.title);o.value=c.id;return o}));$("task-column").value=colId;$("check-input").value="";$("comment-input").value="";$("delete-task").hidden=!id;$("move-up").hidden=!id;$("move-down").hidden=!id;renderDraft();for(const id of ["task-title","task-desc","task-due","task-priority","task-assignee","task-labels","task-column"]){$(id).disabled=!writable()}$("cancel-task").textContent=writable()?"Отмена":"Закрыть";$("task-dialog").showModal();updateAccess();if(writable())$("task-title").focus();else $("close-dialog").focus()}
+function renderDraft(){if(!draft)return;const t=draft.task,cl=$("checklist");cl.replaceChildren();$("check-progress").textContent=t.checklist.length?t.checklist.filter(x=>x.done).length+"/"+t.checklist.length:"";t.checklist.forEach(item=>{const row=el("div","check-row"),check=el("input");check.type="checkbox";check.checked=item.done;check.disabled=!writable();check.setAttribute("aria-label",item.text);check.addEventListener("change",()=>{item.done=check.checked;renderDraft()});row.append(check,el("span",item.done?"done":"",item.text),writeButton("✕","icon danger",()=>{t.checklist=t.checklist.filter(x=>x.id!==item.id);renderDraft()},"Удалить пункт "+item.text));cl.append(row)});
 const comments=$("comments");comments.replaceChildren();t.comments.forEach(c=>{const n=el("div","comment");const d=new Date(c.date);n.append(el("small","",Number.isNaN(d.getTime())?c.date:d.toLocaleString("ru-RU")),document.createTextNode(c.text));comments.append(n)})}
-function addCheck(){const val=$("check-input").value.trim();if(!draft||!val)return;if(draft.task.checklist.length>=200){notify("Достигнут предел пунктов");return}draft.task.checklist.push({id:uid(),text:val,done:false});$("check-input").value="";renderDraft();$("check-input").focus()}
-function addComment(){const val=$("comment-input").value.trim();if(!draft||!val)return;if(draft.task.comments.length>=300){notify("Достигнут предел комментариев");return}draft.task.comments.push({id:uid(),text:val,date:new Date().toISOString()});$("comment-input").value="";renderDraft();$("comment-input").focus()}
-function closeTask(){$("task-dialog").close();draft=null}
-$("task-form").addEventListener("submit",e=>{e.preventDefault();if(!draft)return;const b=state.boards.find(x=>x.id===draft.boardId),dest=b?.columns.find(x=>x.id===$("task-column").value);if(!dest)return;const t=draft.task,title=$("task-title").value.trim();if(!title){notify("Название не может быть пустым");return}const labels=[...new Set($("task-labels").value.split(",").map(x=>x.trim()).filter(Boolean))];if(labels.length>12||labels.some(x=>x.length>40)){notify("До 12 меток, до 40 символов каждая");return}const old=draft.id?findCard(draft.id,b):null;if((!old||old.col!==dest)&&dest.cards.length>=2000){notify("Достигнут предел карточек");return}addCheck();addComment();Object.assign(t,{title,description:$("task-desc").value,due:$("task-due").value,priority:$("task-priority").value,assignee:$("task-assignee").value.trim(),labels});
+function addCheck(){if(!writable())return;const val=$("check-input").value.trim();if(!draft||!val)return;if(draft.task.checklist.length>=200){notify("Достигнут предел пунктов");return}draft.task.checklist.push({id:uid(),text:val,done:false});$("check-input").value="";renderDraft();$("check-input").focus()}
+function addComment(){if(!writable())return;const val=$("comment-input").value.trim();if(!draft||!val)return;if(draft.task.comments.length>=300){notify("Достигнут предел комментариев");return}draft.task.comments.push({id:uid(),text:val,date:new Date().toISOString()});$("comment-input").value="";renderDraft();$("comment-input").focus()}
+function closeTask(){$("task-dialog").close();draft=null;updateAccess()}
+$("task-form").addEventListener("submit",e=>{e.preventDefault();if(!draft||!writable())return;const b=state.boards.find(x=>x.id===draft.boardId),dest=b?.columns.find(x=>x.id===$("task-column").value);if(!dest)return;const t=draft.task,title=$("task-title").value.trim();if(!title){notify("Название не может быть пустым");return}const labels=[...new Set($("task-labels").value.split(",").map(x=>x.trim()).filter(Boolean))];if(labels.length>12||labels.some(x=>x.length>40)){notify("До 12 меток, до 40 символов каждая");return}const old=draft.id?findCard(draft.id,b):null;if((!old||old.col!==dest)&&dest.cards.length>=2000){notify("Достигнут предел карточек");return}addCheck();addComment();Object.assign(t,{title,description:$("task-desc").value,due:$("task-due").value,priority:$("task-priority").value,assignee:$("task-assignee").value.trim(),labels});
 if(old){if(old.col===dest){const i=old.col.cards.indexOf(old.card);old.col.cards[i]=t;if(draft.offset){const target=Math.max(0,Math.min(dest.cards.length-1,i+draft.offset));dest.cards.splice(i,1);dest.cards.splice(target,0,t)}}else{old.col.cards.splice(old.col.cards.indexOf(old.card),1);dest.cards.push(t)}}else dest.cards.push(t);closeTask();changed("Карточка сохранена")});
-$("delete-task").addEventListener("click",()=>{if(!draft?.id)return;if(confirm("Удалить эту карточку?")){const b=state.boards.find(x=>x.id===draft.boardId),old=findCard(draft.id,b);if(old)old.col.cards=old.col.cards.filter(x=>x.id!==draft.id);closeTask();changed("Карточка удалена")}});
-$("move-up").addEventListener("click",()=>{if(draft){draft.offset--;notify("Перемещение вверх при сохранении")}});
-$("move-down").addEventListener("click",()=>{if(draft){draft.offset++;notify("Перемещение вниз при сохранении")}});
-$("task-dialog").addEventListener("close",()=>{draft=null});$("close-dialog").onclick=closeTask;$("cancel-task").onclick=closeTask;$("add-check").onclick=addCheck;$("add-comment").onclick=addComment;
+$("delete-task").addEventListener("click",()=>{if(!draft?.id||!writable())return;if(confirm("Удалить эту карточку?")){const b=state.boards.find(x=>x.id===draft.boardId),old=findCard(draft.id,b);if(old)old.col.cards=old.col.cards.filter(x=>x.id!==draft.id);closeTask();changed("Карточка удалена")}});
+$("move-up").addEventListener("click",()=>{if(draft&&writable()){draft.offset--;notify("Перемещение вверх при сохранении")}});
+$("move-down").addEventListener("click",()=>{if(draft&&writable()){draft.offset++;notify("Перемещение вниз при сохранении")}});
+$("task-dialog").addEventListener("close",()=>{draft=null;updateAccess()});$("close-dialog").onclick=closeTask;$("cancel-task").onclick=closeTask;$("add-check").onclick=addCheck;$("add-comment").onclick=addComment;
 $("check-input").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addCheck()}});$("comment-input").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addComment()}});
 $("new-board").onclick=newBoard;$("search").addEventListener("input",renderColumns);$("priority-filter").onchange=renderColumns;$("date-filter").onchange=renderColumns;$("reset-filter").onclick=()=>{resetFilters();renderColumns()};
 $("export").onclick=()=>{const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download="tasksviewer-"+today()+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);notify("Резервная копия экспортирована")};
-$("import").onclick=()=>$("import-file").click();$("import-file").onchange=async e=>{const file=e.target.files[0];e.target.value="";if(!file)return;try{if(file.size>5*1024*1024)throw Error("Файл больше 5 МБ");const incoming=validateState(JSON.parse(await file.text()));if(!confirm("Заменить текущие доски содержимым файла? Сначала экспортируйте резервную копию, если нужно сохранить текущие задачи."))return;state=incoming;storageBlocked=false;$("banner").hidden=true;resetFilters();changed("Доски импортированы")}catch(err){notify("Импорт отклонён: "+err.message)}};
-if(!storageBlocked)save();render();
+function appendImported(incoming){
+  if(!writable())return;
+  if(state.boards.length+incoming.boards.length>100)throw Error("Достигнут предел досок");
+  const existing=new Set();
+  for(const b of state.boards){existing.add(b.id);for(const col of b.columns){existing.add(col.id);for(const t of col.cards){existing.add(t.id);for(const x of [...t.checklist,...t.comments])existing.add(x.id)}}}
+  function fresh(){let id;do{id=uid()}while(existing.has(id));existing.add(id);return id}
+  const copies=incoming.boards.map(b=>({...b,id:fresh(),columns:b.columns.map(col=>({...col,id:fresh(),cards:col.cards.map(t=>({...t,id:fresh(),checklist:t.checklist.map(x=>({...x,id:fresh()})),comments:t.comments.map(x=>({...x,id:fresh()}))}))}))}));
+  const next=validateState({version:1,active:copies[0]?.id||state.active,boards:[...state.boards,...copies]});
+  if(new Blob([JSON.stringify(next)]).size>5*1024*1024)throw Error("Рабочее пространство превысит 5 МБ");
+  state=next;resetFilters();changed("Доски добавлены");
+}
+$("import").onclick=()=>{if(writable())$("import-file").click()};
+$("import-file").onchange=async e=>{
+  const file=e.target.files[0];e.target.value="";if(!file||!writable())return;
+  const mine=epoch;
+  try{
+    if(file.size>5*1024*1024)throw Error("Файл больше 5 МБ");
+    const incoming=validateState(JSON.parse(await file.text()));
+    if(mine!==epoch||!writable())return;
+    if(REMOTE){
+      if(confirm("Добавить "+incoming.boards.length+" досок в "+(scope==="shared"?"общее":"личное")+" пространство? Существующие доски не будут удалены."))appendImported(incoming);
+    }else if(confirm("Заменить текущие доски содержимым файла?")){
+      state=incoming;storageBlocked=false;$("banner").hidden=true;resetFilters();changed("Доски импортированы");
+    }
+  }catch(err){notify("Импорт отклонён: "+err.message)}
+};
+$("legacy-import").onclick=()=>{
+  if(!REMOTE||!writable()||!legacyState)return;
+  if(confirm("Добавить "+legacyState.boards.length+" локальных досок в "+(scope==="shared"?"общее":"личное")+" пространство? Повторный перенос создаст копии. Исходные данные останутся в браузере.")){
+    try{appendImported(legacyState)}catch(e){notify(e.message)}
+  }
+};
+$("space-scope").onchange=()=>void loadScope($("space-scope").value);
+$("members-link").onclick=()=>{if(!dirty()&&!draft)location.assign("/members");else notify("Сначала сохраните изменения")};
+$("sync-retry").onclick=()=>{if(!loaded)void boot();else if(dirty())void flush();else void tick()};
+$("sync-export").onclick=()=>$("export").click();
+$("sync-reload").onclick=()=>{if(draft){notify("Закройте карточку");return}if(!dirty()||confirm("Несохранённые изменения будут отброшены. Вы скачали свою копию?"))void loadScope(scope,{discard:true})};
+if(REMOTE){
+  $("space-scope").hidden=false;$("sync-status").hidden=false;status("Загрузка…");
+  window.addEventListener("beforeunload",e=>{if(dirty()||draft){e.preventDefault();e.returnValue=""}});
+  window.addEventListener("online",()=>void tick());
+  window.addEventListener("pageshow",()=>void tick());
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)void tick()});
+  document.addEventListener("submit",e=>{if(e.target.getAttribute("action")==="/api/auth/logout"&&(dirty()||draft)&&!confirm("Есть несохранённые изменения. Выйти?"))e.preventDefault()});
+  render();void boot();setInterval(()=>void tick(),5000);
+}else{if(!storageBlocked)save();render();}
+
 </script>
 </body>
 </html>
