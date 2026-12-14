@@ -27,7 +27,7 @@ function makeAuth(hash, key, now = Date.now) {
   }
   const salt = Buffer.from(m[1], "hex"), expected = Buffer.from(m[2], "hex");
   const sign = payload => crypto.createHmac("sha256", Buffer.from(key, "hex"))
-    .update("tasksviewer-session-v1:" + hash + ":" + payload).digest("hex");
+    .update("tasksviewer-session-v2:admin:" + hash + ":" + payload).digest("hex");
   return {
     async passwordMatches(value) {
       if (typeof value !== "string" || !value || Buffer.byteLength(value) > 1024) return false;
@@ -61,7 +61,7 @@ function loginPage(error = "") {
     ':root[data-theme="dark"]{color-scheme:dark;--bg:#101720;--panel:#182334;--text:#e7edf6;--muted:#b3c2d4;--line:#52637a;--error:#ffb8bf;--blue:#2563eb}'+
     '*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);padding:20px}main{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:32px;box-shadow:0 12px 40px #0f172a15}'+
     '.mark{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;width:42px;height:42px;padding:9px;border-radius:11px;background:var(--blue)}.mark i{background:white;border-radius:3px}.mark i+i{height:65%}h1{font-size:26px;margin:18px 0 8px}p{color:var(--muted);line-height:1.55}label{display:block;font-weight:650;margin:24px 0 8px}input,button{width:100%;font:inherit;border-radius:9px;padding:12px}input{border:1px solid var(--line);background:var(--panel);color:var(--text)}button{margin-top:16px;background:var(--blue);color:white;border:0;font-weight:650;cursor:pointer}input:focus-visible,button:focus-visible{outline:3px solid #93c5fd;outline-offset:3px}.error{color:var(--error);min-height:1.4em;font-size:14px}.login-theme{display:flex;justify-content:flex-end;margin-bottom:20px}.theme-toggle{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:40px;height:40px;padding:0;border:1px solid var(--line);border-radius:9px;cursor:pointer;background:var(--panel)}.theme-toggle svg{display:block;flex-shrink:0}.theme-toggle .theme-sun{display:none}:root[data-theme="dark"] .theme-toggle .theme-moon{display:none}:root[data-theme="dark"] .theme-toggle .theme-sun{display:block}.theme-toggle{color:var(--text);margin:0}.theme-toggle:hover{background:var(--bg)}</style></head>'+
-    '<body><main>' + THEME_BUTTON + '<div class="mark" aria-hidden="true"><i></i><i></i></div><h1>TasksViewer</h1><p>Введите пароль доступа. Для входа сотрудника укажите также его логин. Вход сохраняется на 30 дней.</p><form action="/api/auth/login" method="post"><details class="employee-login"><summary>Вход сотрудника</summary><label for="username">Логин сотрудника</label><input id="username" name="username" maxlength="40" autocomplete="username" placeholder="Логин"></details><label for="password">Пароль доступа</label><input id="password" name="password" type="password" maxlength="1024" autocomplete="current-password" required autofocus><button type="submit">Войти</button></form><p class="error" role="alert">'+error+'</p></main></body></html>';
+    '<body><main>' + THEME_BUTTON + '<div class="mark" aria-hidden="true"><i></i><i></i></div><h1>TasksViewer</h1><p>Введите логин и пароль. Вход сохраняется на 30 дней.</p><form action="/api/auth/login" method="post"><label for="username">Логин</label><input id="username" name="username" type="text" maxlength="40" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus><label for="password">Пароль</label><input id="password" name="password" type="password" maxlength="1024" autocomplete="current-password" required><button type="submit">Войти</button></form><p class="error" role="alert">'+error+'</p></main></body></html>';
 }
 
 function membersPage(actorId="admin") {
@@ -219,7 +219,8 @@ function makeServer({auth, host, boardHtml, store, sessionKey}) {
       }
       const form=new URLSearchParams(Buffer.concat(chunks).toString("utf8"));
       const password=form.get("password"),login=normalizeLogin(form.get("username"));
-      if(login){
+      if(!login)return send(req,res,401,loginPage("Введите логин и пароль"));
+      if(login!=="admin"){
         const member=store.memberByLogin(login);
         // Unknown/disabled users take the same password hashing path as valid ones.
         const candidate=member&&member.enabled?makeAuth(member.password_hash,sessionKey):auth;
@@ -230,7 +231,7 @@ function makeServer({auth, host, boardHtml, store, sessionKey}) {
         store.logout(req.headers.cookie);
         return redirect(req,res,"/",{"Set-Cookie":[clearCookie,cookie]});
       }
-      if (!(await auth.passwordMatches(password))) return send(req,res,401,loginPage("Неверный пароль"));
+      if (!(await auth.passwordMatches(password))) return send(req,res,401,loginPage("Неверный логин или пароль"));
       store.logout(req.headers.cookie);
       return redirect(req,res,"/",{"Set-Cookie":[auth.cookie(),clearMemberCookie]});
     } finally { inFlight--; }
@@ -259,6 +260,10 @@ async function selfTest() {
   assert.equal(await auth.passwordMatches("wrong"),false);
   const cookie = auth.cookie().split(";")[0];
   assert(auth.valid(cookie));
+  // Invalidate sessions issued by the previous password-only admin login.
+  const oldPayload=Date.now()+"."+crypto.randomBytes(16).toString("hex");
+  const oldSignature=crypto.createHmac("sha256",Buffer.from(key,"hex")).update("tasksviewer-session-v1:"+hash+":"+oldPayload).digest("hex");
+  assert(!auth.valid(COOKIE+"="+oldPayload+"."+oldSignature));
   assert(!auth.valid(cookie.slice(0,-1)+(cookie.endsWith("a")?"b":"a")));
   time += MAX_AGE*1000; assert(!auth.valid(cookie)); time -= MAX_AGE*1000;
   assert(!makeAuth(hash,crypto.randomBytes(32).toString("hex")).valid(cookie));
@@ -276,11 +281,16 @@ async function selfTest() {
   try {
     let r = await request("/");
     assert.equal(r.status,303); assert.equal(r.headers.location,"/login");
-    r = await request("/login"); assert.equal(r.status,200); assert(r.body.includes('name="password"')); assert(r.body.includes('<button id="theme-toggle"')); assert(!r.body.includes('id="theme-picker"')); assert(r.body.includes('tasksviewer.theme.v1'));
+    r = await request("/login"); assert.equal(r.status,200); assert(r.body.includes('name="password"')); assert(/<input[^>]*name="username"[^>]*required/.test(r.body)); assert(!r.body.includes('employee-login')); assert(r.body.includes('<button id="theme-toggle"')); assert(!r.body.includes('id="theme-picker"')); assert(r.body.includes('tasksviewer.theme.v1'));
     const form = {"Content-Type":"application/x-www-form-urlencoded",Origin:"https://"+host};
-    r = await request("/api/auth/login","POST",form,"password=wrong"); assert.equal(r.status,401);
-    r = await request("/api/auth/login","POST",{...form,Origin:"https://evil.example"},"password="+encodeURIComponent(pass));assert.equal(r.status,403);
-    r = await request("/api/auth/login","POST",form,"password="+encodeURIComponent(pass)); assert.equal(r.status,303);
+    r=await request("/api/me","GET",{Cookie:COOKIE+"="+oldPayload+"."+oldSignature});assert.equal(r.status,401);
+    const testHeaders={...form,"X-Forwarded-For":"test-required-login"};
+    for(const body of ["password="+encodeURIComponent(pass),"username=%20%20&password="+encodeURIComponent(pass),"username=unknown&password="+encodeURIComponent(pass)]){
+      r=await request("/api/auth/login","POST",testHeaders,body);assert.equal(r.status,401);assert.equal(r.headers["set-cookie"],undefined);
+    }
+    r = await request("/api/auth/login","POST",form,"username=admin&password=wrong"); assert.equal(r.status,401);
+    r = await request("/api/auth/login","POST",{...form,Origin:"https://evil.example"},"username=admin&password="+encodeURIComponent(pass));assert.equal(r.status,403);
+    r = await request("/api/auth/login","POST",form,"username=admin&password="+encodeURIComponent(pass)); assert.equal(r.status,303);
     const set = r.headers["set-cookie"][0]; assert(set.includes("HttpOnly")&&set.includes("Secure")&&set.includes("SameSite=Strict"));
     const adminCookie=set.split(";")[0];
     r = await request("/","GET",{Cookie:adminCookie});assert.equal(r.status,200);assert(r.body.includes("/api/auth/logout"));
@@ -324,8 +334,8 @@ async function selfTest() {
     r=await request("/api/me","GET",{Cookie:memberCookie});assert.equal(r.status,401);
     r = await request("/api/auth/logout","POST",{Origin:"https://"+host,Cookie:set.split(";")[0]});assert.equal(r.status,303);assert(r.headers["set-cookie"][0].includes("Max-Age=0"));
     r = await request("/");assert.equal(r.status,303);
-    for(let i=0;i<6;i++)assert.equal((await request("/api/auth/login","POST",form,"password=wrong")).status,401);
-    assert.equal((await request("/api/auth/login","POST",form,"password=wrong")).status,429);
+    for(let i=0;i<6;i++)assert.equal((await request("/api/auth/login","POST",form,"username=admin&password=wrong")).status,401);
+    assert.equal((await request("/api/auth/login","POST",form,"username=admin&password=wrong")).status,429);
     console.log("Password, session, expiry, tamper, origin, HTTP login/logout and rate-limit tests passed");
   } finally { await new Promise(resolve=>server.close(resolve)); store.close(); }
   sqliteTest();
