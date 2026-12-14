@@ -1,0 +1,17 @@
+name: TasksViewer tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check server.cjs && node --check workspace.cjs
+      - run: node server.cjs --self-test
+      - run: for file in deploy/*.sh; do bash -n "$file"; done
