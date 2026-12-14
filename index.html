@@ -10,18 +10,24 @@
   let preference = "system";
   try { preference = valid(win.localStorage.getItem(key)); } catch {}
   const media = typeof win.matchMedia === "function" ? win.matchMedia("(prefers-color-scheme: dark)") : null;
-  let picker;
+  let toggle;
+  const effective = () => preference === "system" ? (media?.matches ? "dark" : "light") : preference;
   const apply = () => {
-    doc.documentElement.dataset.theme = preference === "system" ? (media?.matches ? "dark" : "light") : preference;
-    if (picker) picker.value = preference;
+    const dark = effective() === "dark";
+    doc.documentElement.dataset.theme = dark ? "dark" : "light";
+    if (toggle) {
+      const label = dark ? "Включить светлую тему" : "Включить тёмную тему";
+      toggle.title = label;
+      toggle.setAttribute("aria-label", label);
+    }
   };
   apply();
   const bind = () => {
-    picker = doc.getElementById("theme-picker");
-    if (!picker) return;
+    toggle = doc.getElementById("theme-toggle");
+    if (!toggle) return;
     apply();
-    picker.addEventListener("change", () => {
-      preference = valid(picker.value);
+    toggle.addEventListener("click", () => {
+      preference = effective() === "dark" ? "light" : "dark";
       try { win.localStorage.setItem(key, preference); } catch {}
       apply();
     });
@@ -44,8 +50,7 @@
 
 /* Shared preference with the login page; explicit choice overrides OS. */
 .topbar{height:auto;min-height:64px;flex-wrap:wrap}
-.theme-control{display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:12px;color:var(--muted)}
-.theme-control select{font-size:12px;padding:7px 8px;max-width:145px}
+.theme-toggle{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:40px;height:40px;padding:0;border:1px solid var(--line);border-radius:9px;cursor:pointer;background:var(--panel)}.theme-toggle svg{display:block;flex-shrink:0}.theme-toggle .theme-sun{display:none}:root[data-theme="dark"] .theme-toggle .theme-moon{display:none}:root[data-theme="dark"] .theme-toggle .theme-sun{display:block}.theme-toggle{color:var(--ink)}:root[data-theme="dark"] .theme-toggle:hover{background:#37475d}
 :root[data-theme="dark"]{color-scheme:dark;--bg:#111827;--panel:#1f2937;--ink:#f1f5f9;--muted:#a8b8ce;--line:#37475d;--accent:#93c5fd;--accent-dark:#1d4ed8;--danger:#fca5a5}
 :root[data-theme="dark"] button:hover{background:#37475d}
 :root[data-theme="dark"] .primary{background:#2563eb;color:#fff}
@@ -77,11 +82,11 @@
 :root[data-theme="dark"] dialog{box-shadow:0 24px 80px #0008}
 :root[data-theme="dark"] dialog::backdrop{background:#030712b3}
 :root[data-theme="dark"] .toast{background:#334155;color:#f8fafc;box-shadow:0 5px 25px #0005}
-@media(max-width:720px){.topbar{min-height:58px}.theme-control{gap:4px}.theme-control span{display:none}.theme-control select{max-width:122px}}
+@media(max-width:720px){.topbar{min-height:58px}.topbar .theme-toggle{padding:0;width:40px;height:40px}}
 </style>
 </head>
 <body>
-<header class="topbar"><div class="logo"><span class="logo-mark" aria-hidden="true"><i></i><i></i></span>TasksViewer</div><div class="spacer"></div><span class="local">Локальное пространство</span><label class="theme-control"><span>Тема</span><select id="theme-picker" aria-label="Цветовая тема"><option value="system">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label><button id="export" class="ghost">Экспорт</button><button id="import" class="ghost">Импорт</button><input id="import-file" type="file" accept=".json,application/json" hidden></header>
+<header class="topbar"><div class="logo"><span class="logo-mark" aria-hidden="true"><i></i><i></i></span>TasksViewer</div><div class="spacer"></div><span class="local">Локальное пространство</span><button id="theme-toggle" class="theme-toggle" type="button" aria-label="Включить тёмную тему" title="Включить тёмную тему"><svg class="theme-moon" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.9 13.35A9 9 0 0 1 10.65 3.1a9 9 0 1 0 10.25 10.25Z"/></svg><svg class="theme-sun" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button><button id="export" class="ghost">Экспорт</button><button id="import" class="ghost">Импорт</button><input id="import-file" type="file" accept=".json,application/json" hidden></header>
 <div id="banner" class="banner" role="alert" hidden></div>
 <div class="layout"><aside class="sidebar" aria-label="Доски"><div class="side-heading">РАБОЧЕЕ ПРОСТРАНСТВО</div><nav id="boards" aria-label="Список досок"></nav><button class="new-board" id="new-board">＋ Новая доска</button><div class="side-foot">Данные хранятся в этом браузере. Экспортируйте резервные копии.</div></aside>
 <main><div id="board-header" class="board-header"></div><div id="toolbar" class="toolbar"><input id="search" type="search" placeholder="Поиск по задачам…" aria-label="Поиск по задачам"><select id="priority-filter" aria-label="Приоритет"><option value="">Все приоритеты</option><option value="high">Высокий</option><option value="medium">Средний</option><option value="low">Низкий</option><option value="none">Без приоритета</option></select><select id="date-filter" aria-label="Фильтр по сроку"><option value="">Все сроки</option><option value="overdue">Просрочено</option><option value="today">Сегодня</option><option value="has">Со сроком</option></select><button id="reset-filter" class="ghost">Сбросить</button></div><div class="kanban" id="kanban" aria-label="Kanban-доска"></div></main></div>
