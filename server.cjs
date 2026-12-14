@@ -5,6 +5,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { promisify } = require("node:util");
+const {openStore,workspaceScope,mayWrite,normalizeLogin,validLogin,clearMemberCookie,MAX_STATE_BYTES,selfTest:sqliteTest} = require("./workspace.cjs");
 const scrypt = promisify(crypto.scrypt);
 const COOKIE = "__Host-tasksviewer_session";
 const MAX_AGE = 30 * 24 * 60 * 60;
@@ -60,13 +61,22 @@ function loginPage(error = "") {
     ':root[data-theme="dark"]{color-scheme:dark;--bg:#101720;--panel:#182334;--text:#e7edf6;--muted:#b3c2d4;--line:#52637a;--error:#ffb8bf;--blue:#2563eb}'+
     '*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);padding:20px}main{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:32px;box-shadow:0 12px 40px #0f172a15}'+
     '.mark{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;width:42px;height:42px;padding:9px;border-radius:11px;background:var(--blue)}.mark i{background:white;border-radius:3px}.mark i+i{height:65%}h1{font-size:26px;margin:18px 0 8px}p{color:var(--muted);line-height:1.55}label{display:block;font-weight:650;margin:24px 0 8px}input,button{width:100%;font:inherit;border-radius:9px;padding:12px}input{border:1px solid var(--line);background:var(--panel);color:var(--text)}button{margin-top:16px;background:var(--blue);color:white;border:0;font-weight:650;cursor:pointer}input:focus-visible,button:focus-visible{outline:3px solid #93c5fd;outline-offset:3px}.error{color:var(--error);min-height:1.4em;font-size:14px}.login-theme{display:flex;justify-content:flex-end;margin-bottom:20px}.theme-toggle{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:40px;height:40px;padding:0;border:1px solid var(--line);border-radius:9px;cursor:pointer;background:var(--panel)}.theme-toggle svg{display:block;flex-shrink:0}.theme-toggle .theme-sun{display:none}:root[data-theme="dark"] .theme-toggle .theme-moon{display:none}:root[data-theme="dark"] .theme-toggle .theme-sun{display:block}.theme-toggle{color:var(--text);margin:0}.theme-toggle:hover{background:var(--bg)}</style></head>'+
-    '<body><main>' + THEME_BUTTON + '<div class="mark" aria-hidden="true"><i></i><i></i></div><h1>TasksViewer</h1><p>Введите пароль доступа. Вход на этом устройстве сохранится на 30 дней.</p><form action="/api/auth/login" method="post"><label for="password">Пароль доступа</label><input id="password" name="password" type="password" maxlength="1024" autocomplete="current-password" required autofocus><button type="submit">Войти</button></form><p class="error" role="alert">'+error+'</p></main></body></html>';
+    '<body><main>' + THEME_BUTTON + '<div class="mark" aria-hidden="true"><i></i><i></i></div><h1>TasksViewer</h1><p>Введите пароль доступа. Для входа сотрудника укажите также его логин. Вход сохраняется на 30 дней.</p><form action="/api/auth/login" method="post"><details class="employee-login"><summary>Вход сотрудника</summary><label for="username">Логин сотрудника</label><input id="username" name="username" maxlength="40" autocomplete="username" placeholder="Логин"></details><label for="password">Пароль доступа</label><input id="password" name="password" type="password" maxlength="1024" autocomplete="current-password" required autofocus><button type="submit">Войти</button></form><p class="error" role="alert">'+error+'</p></main></body></html>';
 }
 
-function makeServer({auth, host, boardHtml}) {
+function membersPage() {
+  return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Сотрудники — TasksViewer</title>'+THEME_BOOTSTRAP+'<style>'+
+  ':root{color-scheme:light;font:15px system-ui;--bg:#eef2f8;--panel:white;--text:#172b4d;--line:#cbd5e1;--muted:#64748b}'+
+  ':root[data-theme="dark"]{color-scheme:dark;--bg:#111827;--panel:#1f2937;--text:#f1f5f9;--line:#51627a;--muted:#a8b8ce}'+
+  '*{box-sizing:border-box}body{background:var(--bg);color:var(--text);margin:0;padding:24px}main{max-width:900px;margin:auto}header,.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header h1{flex:1;margin:0;font-size:23px}a{color:inherit}label{display:flex;flex-direction:column;gap:5px;font-weight:600}input,select,button{font:inherit;border:1px solid var(--line);border-radius:8px;padding:9px;color:var(--text);background:var(--panel)}button{cursor:pointer}button.primary{color:#fff;background:#2563eb;border-color:#2563eb}form{display:flex;gap:10px;flex-wrap:wrap;align-items:end}#list{display:grid;gap:10px}.member{border:1px solid var(--line);border-radius:9px;padding:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.name{flex:1;min-width:170px}.muted{color:var(--muted);font-size:13px}.theme-toggle{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0}.theme-toggle svg{display:block}.theme-toggle .theme-sun{display:none}:root[data-theme="dark"] .theme-toggle .theme-moon{display:none}:root[data-theme="dark"] .theme-toggle .theme-sun{display:block}.login-theme{display:flex}#message{min-height:1.5em}'+
+  '</style></head><body><main><header><h1>Сотрудники</h1>'+THEME_BUTTON+'<a href="/">← Рабочее пространство</a></header><section class="panel"><h2>Добавить сотрудника</h2><p class="muted">Передайте индивидуальные логин и пароль сотруднику безопасным способом. Редактор может изменять общие доски; наблюдатель — только просматривать. Личные доски доступны их владельцу.</p><form id="create"><label>Имя<input name="name" maxlength="80" required></label><label>Логин<input name="login" pattern="[a-zA-Z0-9][a-zA-Z0-9._\\-]{2,39}" maxlength="40" required></label><label>Пароль<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label><label>Роль<select name="role"><option value="editor">Редактор</option><option value="viewer">Наблюдатель</option></select></label><button class="primary">Создать</button></form><p id="message" role="status"></p></section><section class="panel"><h2>Учётные записи</h2><div id="list"></div></section></main>'+
+  '<script>const q=id=>document.getElementById(id);const msg=t=>q("message").textContent=t;async function api(url,data){const r=await fetch(url,data===undefined?{cache:"no-store"}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});if(r.status===401){location.replace("/login");throw Error("Требуется вход")}const d=await r.json();if(!r.ok)throw Error(d.error||"Ошибка");return d}function el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n}function action(text,fn){const b=el("button",text);b.type="button";b.onclick=async()=>{b.disabled=true;try{await fn();await load()}catch(e){msg(e.message)}finally{b.disabled=false}};return b}async function load(){const {members}=await api("/api/members");q("list").replaceChildren();for(const m of members){const row=el("div");row.className="member";const name=el("div");name.className="name";name.append(el("strong",m.name),el("div",m.login+" · "+(m.enabled?"Активен":"Отключён")));const role=el("select");role.setAttribute("aria-label","Роль "+m.login);for(const [v,t] of [["editor","Редактор"],["viewer","Наблюдатель"]]){const o=el("option",t);o.value=v;role.append(o)}role.value=m.role;role.onchange=async()=>{role.disabled=true;try{await api("/api/members/edit",{id:m.id,role:role.value});msg("Роль изменена");await load()}catch(e){msg(e.message);role.value=m.role}finally{role.disabled=false}};row.append(name,role,action(m.enabled?"Отключить":"Включить",async()=>{if(confirm("Изменить доступ "+m.login+"?")){await api("/api/members/edit",{id:m.id,enabled:!m.enabled});msg("Доступ изменён")}}),action("Сменить пароль",async()=>{const p=prompt("Новый пароль (не менее 8 символов)");if(p===null)return;if(Array.from(p).length<8){msg("Слишком короткий пароль");return}if(!confirm("Сменить пароль и завершить сеансы сотрудника?"))return;await api("/api/members/edit",{id:m.id,password:p});msg("Пароль изменён")}));q("list").append(row)}if(!members.length)q("list").append(el("p","Сотрудников пока нет"))}q("create").onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,button=form.querySelector("button");button.disabled=true;try{await api("/api/members",Object.fromEntries(new FormData(form)));form.reset();msg("Сотрудник создан");await load()}catch(e){msg(e.message)}finally{button.disabled=false}};load().catch(e=>msg(e.message));</script></body></html>';
+}
+
+function makeServer({auth, host, boardHtml, store, sessionKey}) {
   const marker = '<button id="export"';
   if (!boardHtml.includes(marker)) throw Error("Board toolbar marker not found");
-  const board = boardHtml.replace(marker, '<form method="post" action="/api/auth/logout" style="margin:0"><button class="ghost" type="submit">Выйти</button></form>' + marker);
+  const board = boardHtml.replace('<html lang="ru">','<html lang="ru" data-server="1">').replace(marker, '<form method="post" action="/api/auth/logout" style="margin:0"><button class="ghost" type="submit">Выйти</button></form>' + marker);
   const origin = "https://" + host;
   const attempts = new Map();
   let globalWindow = {start: 0, count: 0}, inFlight = 0;
@@ -94,12 +104,83 @@ function makeServer({auth, host, boardHtml}) {
   function redirect(req, res, to, extra = {}) {
     send(req, res, 303, "", {Location: to, ...extra});
   }
+  function json(req,res,status,data){send(req,res,status,JSON.stringify(data),{"Content-Type":"application/json; charset=utf-8"});}
+  function principal(req){
+    if(auth.valid(req.headers.cookie))return {id:"admin",login:"admin",name:"Администратор",role:"admin"};
+    return store.memberSession(req.headers.cookie);
+  }
+  async function readJson(req,max) {
+    if(String(req.headers["content-type"]||"").split(";")[0]!=="application/json")throw Error("Требуется JSON");
+    if(Number(req.headers["content-length"]||0)>max)throw Error("Слишком большой запрос");
+    let size=0;const chunks=[];
+    for await(const chunk of req){size+=chunk.length;if(size>max)throw Error("Слишком большой запрос");chunks.push(chunk);}
+    const value=JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if(!value||typeof value!=="object"||Array.isArray(value))throw Error("Некорректный запрос");
+    return value;
+  }
+  function passwordOK(value){return typeof value==="string"&&Array.from(value).length>=8&&Buffer.byteLength(value)<=1024;}
+  async function handleAPI(req,res,route,user,url) {
+    if(!user)return json(req,res,401,{error:"Требуется вход"});
+    const get=req.method==="GET"||req.method==="HEAD";
+    if(!get&&req.headers.origin!==origin)return json(req,res,403,{error:"Недопустимый источник запроса"});
+    if(route==="/api/me"&&get)return json(req,res,200,{user});
+    if(route==="/api/workspace"){
+      let scope;
+      const requested=url.searchParams.get("scope")||"shared";
+      try{scope=workspaceScope(user,requested);}catch(e){return json(req,res,400,{error:e.message});}
+      if(get){
+        const current=store.read(scope);
+        if(url.searchParams.get("since")===String(current.revision))return send(req,res,204);
+        return json(req,res,200,current);
+      }
+      if(req.method!=="POST")return json(req,res,405,{error:"Метод не поддерживается"});
+      if(!mayWrite(user,requested))return json(req,res,403,{error:"Только просмотр общих досок"});
+      let data;
+      try{data=await readJson(req,MAX_STATE_BYTES+4096);}catch(e){return json(req,res,400,{error:"Некорректные данные или превышен лимит 5 МБ"});}
+      // Permissions are rechecked after the asynchronous body read.
+      const currentUser=principal(req);
+      if(!currentUser||currentUser.id!==user.id||!mayWrite(currentUser,requested))return json(req,res,403,{error:"Доступ изменился"});
+      let result;
+      try{result=store.write(scope,data.revision,data.state);}catch(e){
+        if(e.code?.startsWith("ERR_SQLITE"))throw e;
+        return json(req,res,400,{error:"Некорректные данные: "+e.message});
+      }
+      return json(req,res,result.ok?200:409,{revision:result.revision,updatedAt:result.updatedAt,error:result.ok?undefined:"Доска уже изменена другим пользователем"});
+    }
+    if(route==="/api/members"||route==="/api/members/edit"){
+      if(user.role!=="admin")return json(req,res,403,{error:"Требуются права администратора"});
+      if(route==="/api/members"&&get)return json(req,res,200,{members:store.listMembers()});
+      if(req.method!=="POST")return json(req,res,405,{error:"Метод не поддерживается"});
+      if(inFlight>=2)return json(req,res,429,{error:"Повторите позже"});
+      inFlight++;
+      try {
+        const d=await readJson(req,8192);
+        if(route==="/api/members"){
+          if(!validLogin(normalizeLogin(d.login))||!passwordOK(d.password))return json(req,res,400,{error:"Логин 3–40 латинских символов, пароль от 8 символов"});
+          const hash=await hashPassword(d.password);
+          return json(req,res,201,{member:store.addMember({login:d.login,name:d.name,role:d.role,hash})});
+        }
+        const changes={};
+        if("enabled" in d){if(typeof d.enabled!=="boolean")throw Error("Некорректный статус");changes.enabled=d.enabled?1:0;}
+        if("role" in d)changes.role=d.role;
+        if("password" in d){if(!passwordOK(d.password))throw Error("Пароль от 8 символов");changes.hash=await hashPassword(d.password);}
+        if(typeof d.id!=="string"||!Object.keys(changes).length)throw Error("Некорректный запрос");
+        return json(req,res,200,{member:store.editMember(d.id,changes)});
+      }catch(e){if(e.code?.startsWith("ERR_SQLITE"))throw e;return json(req,res,400,{error:"Не удалось сохранить: "+e.message});}
+      finally{inFlight--;}
+    }
+    return json(req,res,404,{error:"Не найдено"});
+  }
   async function handler(req, res) {
     if (String(req.headers.host || "").toLowerCase() !== host) return send(req,res,400,"Bad host");
-    const route = (req.url || "").split("?")[0];
-    const valid = auth.valid(req.headers.cookie);
+    const url=new URL(req.url||"/",origin);
+    const route=url.pathname;
+    const user=principal(req);
+    const valid=Boolean(user);
+    if(route.startsWith("/api/")&&!["/api/auth/login","/api/auth/logout"].includes(route))return handleAPI(req,res,route,user,url);
     if (req.method === "GET" || req.method === "HEAD") {
       if (route === "/login") return valid ? redirect(req,res,"/") : send(req,res,200,loginPage());
+      if(route==="/members")return !valid?redirect(req,res,"/login"):user.role==="admin"?send(req,res,200,membersPage()):send(req,res,403,"Forbidden");
       if (route === "/" || route === "/index.html") {
         return valid ? send(req,res,200,board) : redirect(req,res,"/login");
       }
@@ -109,7 +190,7 @@ function makeServer({auth, host, boardHtml}) {
       return send(req,res,405,"Method not allowed");
     }
     if (req.headers.origin !== origin) return send(req,res,403,"Forbidden");
-    if (route === "/api/auth/logout") return redirect(req,res,"/login",{"Set-Cookie":clearCookie});
+    if (route === "/api/auth/logout") {store.logout(req.headers.cookie);return redirect(req,res,"/login",{"Set-Cookie":[clearCookie,clearMemberCookie]});}
     if (String(req.headers["content-type"] || "").split(";")[0] !== "application/x-www-form-urlencoded") {
       return send(req,res,415,"Unsupported content type");
     }
@@ -124,14 +205,28 @@ function makeServer({auth, host, boardHtml}) {
         if (size > MAX_BODY) { req.destroy(); return; }
         chunks.push(chunk);
       }
-      const password = new URLSearchParams(Buffer.concat(chunks).toString("utf8")).get("password");
+      const form=new URLSearchParams(Buffer.concat(chunks).toString("utf8"));
+      const password=form.get("password"),login=normalizeLogin(form.get("username"));
+      if(login){
+        const member=store.memberByLogin(login);
+        // Unknown/disabled users take the same password hashing path as valid ones.
+        const candidate=member&&member.enabled?makeAuth(member.password_hash,sessionKey):auth;
+        const matches=await candidate.passwordMatches(password);
+        if(!member||!member.enabled||!matches)return send(req,res,401,loginPage("Неверный логин или пароль"));
+        const cookie=store.session(member.id,member.password_hash);
+        if(!cookie)return send(req,res,401,loginPage("Доступ изменился"));
+        store.logout(req.headers.cookie);
+        return redirect(req,res,"/",{"Set-Cookie":[clearCookie,cookie]});
+      }
       if (!(await auth.passwordMatches(password))) return send(req,res,401,loginPage("Неверный пароль"));
-      return redirect(req,res,"/",{"Set-Cookie":auth.cookie()});
+      store.logout(req.headers.cookie);
+      return redirect(req,res,"/",{"Set-Cookie":[auth.cookie(),clearMemberCookie]});
     } finally { inFlight--; }
   }
   const server = http.createServer({requestTimeout:10000,headersTimeout:5000,keepAliveTimeout:5000,maxHeaderSize:8192}, (req,res)=>{
-    handler(req,res).catch(()=>{
-      if (!res.headersSent) send(req,res,500,"Internal server error");
+    handler(req,res).catch(err=>{
+      console.error("Request failed:",err.code||err.name);
+      if (!res.headersSent) {if(String(req.url).startsWith("/api/"))json(req,res,500,{error:"Ошибка сервера"});else send(req,res,500,"Internal server error");}
       else res.destroy();
     });
   });
@@ -152,7 +247,8 @@ async function selfTest() {
   time += MAX_AGE*1000; assert(!auth.valid(cookie)); time -= MAX_AGE*1000;
   assert(!makeAuth(hash,crypto.randomBytes(32).toString("hex")).valid(cookie));
   const host = "tasks.example.test";
-  const server = makeServer({auth,host,boardHtml:'<!doctype html><button id="export">Export</button>'});
+  const store=openStore(":memory:");
+  const server = makeServer({auth,host,store,sessionKey:key,boardHtml:'<!doctype html><button id="export">Export</button>'});
   await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
   function request(route, method="GET", headers={}, body="") {
     return new Promise((resolve,reject)=>{
@@ -170,13 +266,33 @@ async function selfTest() {
     r = await request("/api/auth/login","POST",{...form,Origin:"https://evil.example"},"password="+encodeURIComponent(pass));assert.equal(r.status,403);
     r = await request("/api/auth/login","POST",form,"password="+encodeURIComponent(pass)); assert.equal(r.status,303);
     const set = r.headers["set-cookie"][0]; assert(set.includes("HttpOnly")&&set.includes("Secure")&&set.includes("SameSite=Strict"));
-    r = await request("/","GET",{Cookie:set.split(";")[0]});assert.equal(r.status,200);assert(r.body.includes("/api/auth/logout"));
+    const adminCookie=set.split(";")[0];
+    r = await request("/","GET",{Cookie:adminCookie});assert.equal(r.status,200);assert(r.body.includes("/api/auth/logout"));
+    const jsonHeaders={Cookie:adminCookie,Origin:"https://"+host,"Content-Type":"application/json"};
+    const state={version:1,active:null,boards:[{id:"b",title:"Test",columns:[]}]};
+    r=await request("/api/workspace?scope=shared");assert.equal(r.status,401);
+    r=await request("/api/workspace?scope=shared","POST",jsonHeaders,JSON.stringify({revision:0,state}));assert.equal(r.status,200);assert.equal(JSON.parse(r.body).revision,1);
+    r=await request("/api/workspace?scope=shared","POST",jsonHeaders,JSON.stringify({revision:0,state:{version:1,boards:[]}}));assert.equal(r.status,409);
+    r=await request("/api/workspace?scope=shared&since=1","GET",{Cookie:adminCookie});assert.equal(r.status,204);
+    r=await request("/api/workspace?scope=shared","POST",{...jsonHeaders,Origin:"https://evil.example"},JSON.stringify({revision:1,state}));assert.equal(r.status,403);
+    r=await request("/api/members","POST",jsonHeaders,JSON.stringify({login:"reader",name:"Reader",role:"viewer",password:pass}));assert.equal(r.status,201);const member=JSON.parse(r.body).member;
+    r=await request("/api/auth/login","POST",{...form,"X-Forwarded-For":"test-member"},"username=reader&password="+encodeURIComponent(pass));assert.equal(r.status,303);
+    const memberCookie=r.headers["set-cookie"][1].split(";")[0],memberHeaders={...jsonHeaders,Cookie:memberCookie};
+    r=await request("/api/me","GET",{Cookie:memberCookie});assert.equal(JSON.parse(r.body).user.role,"viewer");
+    r=await request("/api/workspace?scope=shared","GET",{Cookie:memberCookie});assert.equal(JSON.parse(r.body).state.boards.length,1);
+    r=await request("/api/workspace?scope=shared","POST",memberHeaders,JSON.stringify({revision:1,state}));assert.equal(r.status,403);
+    r=await request("/api/workspace?scope=personal","POST",memberHeaders,JSON.stringify({revision:0,state}));assert.equal(r.status,200);
+    r=await request("/api/workspace?scope=personal","GET",{Cookie:adminCookie});assert.equal(JSON.parse(r.body).state.boards.length,0);
+    r=await request("/api/members","GET",{Cookie:memberCookie});assert.equal(r.status,403);
+    r=await request("/api/members/edit","POST",jsonHeaders,JSON.stringify({id:member.id,enabled:false}));assert.equal(r.status,200);
+    r=await request("/api/me","GET",{Cookie:memberCookie});assert.equal(r.status,401);
     r = await request("/api/auth/logout","POST",{Origin:"https://"+host,Cookie:set.split(";")[0]});assert.equal(r.status,303);assert(r.headers["set-cookie"][0].includes("Max-Age=0"));
     r = await request("/");assert.equal(r.status,303);
     for(let i=0;i<6;i++)assert.equal((await request("/api/auth/login","POST",form,"password=wrong")).status,401);
     assert.equal((await request("/api/auth/login","POST",form,"password=wrong")).status,429);
     console.log("Password, session, expiry, tamper, origin, HTTP login/logout and rate-limit tests passed");
-  } finally { await new Promise(resolve=>server.close(resolve)); }
+  } finally { await new Promise(resolve=>server.close(resolve)); store.close(); }
+  sqliteTest();
 }
 
 async function main() {
@@ -196,7 +312,12 @@ async function main() {
   const port = Number(process.env.TASKSVIEWER_PORT || "18081");
   if(!Number.isInteger(port)||port<1024||port>65535)throw Error("Invalid port");
   const auth = makeAuth(process.env.TASKSVIEWER_PASSWORD_HASH,process.env.TASKSVIEWER_SESSION_KEY);
-  const server = makeServer({auth,host,boardHtml:fs.readFileSync(path.join(__dirname,"index.html"),"utf8")});
+  const filename=process.env.TASKSVIEWER_DB_PATH||(process.env.STATE_DIRECTORY?path.join(process.env.STATE_DIRECTORY,"tasksviewer.sqlite"):"");
+  if(!filename)throw Error("Set TASKSVIEWER_DB_PATH or systemd StateDirectory=tasksviewer");
+  const store=openStore(filename);
+  const server = makeServer({auth,host,store,sessionKey:process.env.TASKSVIEWER_SESSION_KEY,boardHtml:fs.readFileSync(path.join(__dirname,"index.html"),"utf8")});
+  const shutdown=()=>server.close(()=>{store.close();process.exit(0)});
+  process.once("SIGTERM",shutdown);process.once("SIGINT",shutdown);
   server.listen(port,"127.0.0.1",()=>console.log("TasksViewer listening on loopback port "+port));
 }
 main().catch(err=>{console.error(err.message);process.exitCode=1;});
