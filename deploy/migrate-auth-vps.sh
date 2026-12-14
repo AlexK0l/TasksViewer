@@ -4,6 +4,8 @@ set -Eeuo pipefail
 umask 077
 [[ "$(id -u)" == 0 ]] || { echo "Run as root"; exit 1; }
 APP=/opt/tasksviewer
+# Root's git checkout can be private (0700). Run only a separate read-only copy.
+RUNTIME=/usr/local/lib/tasksviewer
 HOST=tasks.89-40-7-126.sslip.io
 PORT=18081
 CONF=/etc/caddy/tasksviewer.caddy
@@ -12,7 +14,7 @@ ENV=/etc/tasksviewer.env
 NODE="$(command -v node || true)"
 [[ "$NODE" == /usr/bin/node || "$NODE" == /usr/local/bin/node ]] || { echo "System-wide Node.js required"; exit 1; }
 [[ -f "$APP/server.cjs" && -f "$APP/index.html" && -f "$CONF" ]] || { echo "Missing expected files"; exit 1; }
-[[ ! -e "$UNIT" && ! -e "$ENV" ]] || { echo "Already installed; stop and inspect before modifying"; exit 1; }
+[[ ! -e "$UNIT" && ! -e "$ENV" && ! -e "$RUNTIME" && ! -L "$RUNTIME" ]] || { echo "Already installed; stop and inspect before modifying"; exit 1; }
 grep -Fq "import $CONF" /etc/caddy/Caddyfile || { echo "Expected Caddy import not found"; exit 1; }
 grep -Fq "$HOST" "$CONF" && grep -q 'basic_auth' "$CONF" || { echo "Unexpected existing TasksViewer configuration"; exit 1; }
 [[ -z "$(ss -H -ltn "sport = :$PORT")" ]] || { echo "Port $PORT already used"; exit 1; }
@@ -28,7 +30,8 @@ unset CONFIRM
 BACKUP="$(mktemp -d /root/tasksviewer-auth.XXXXXX)"
 cp -a "$CONF" "$BACKUP/tasksviewer.caddy"
 switched=0
-stage="create credentials"
+runtime_created=0
+stage="install runtime"
 rollback() {
     rc=$?
     if [[ "$rc" != 0 ]]; then
@@ -49,12 +52,26 @@ rollback() {
         fi
         systemctl disable --now tasksviewer.service 2>/dev/null || true
         rm -f "$UNIT" "$ENV"
+        if [[ "$runtime_created" == 1 ]]; then
+            rm -f "$RUNTIME/server.cjs" "$RUNTIME/index.html"
+            rmdir "$RUNTIME" || true
+        fi
         systemctl daemon-reload
         echo "Migration failed; original TasksViewer configuration retained/restored. Backup: $BACKUP"
     fi
 }
 trap rollback EXIT
 
+mkdir -m 0755 "$RUNTIME"
+runtime_created=1
+install -o root -g root -m 0644 "$APP/server.cjs" "$RUNTIME/server.cjs"
+install -o root -g root -m 0644 "$APP/index.html" "$RUNTIME/index.html"
+# Verify access as an unprivileged user before creating the service.
+runuser -u nobody -- test -x "$RUNTIME"
+runuser -u nobody -- test -r "$RUNTIME/server.cjs"
+runuser -u nobody -- test -r "$RUNTIME/index.html"
+runuser -u nobody -- "$NODE" "$RUNTIME/server.cjs" --self-test
+stage="create credentials"
 {
     printf 'TASKSVIEWER_HOST=%s\nTASKSVIEWER_PORT=%s\n' "$HOST" "$PORT"
     printf '%s' "$PASS" | "$NODE" "$APP/server.cjs" --init-password
@@ -69,9 +86,9 @@ After=network.target
 [Service]
 Type=simple
 DynamicUser=yes
-WorkingDirectory=$APP
+WorkingDirectory=$RUNTIME
 EnvironmentFile=$ENV
-ExecStart=$NODE $APP/server.cjs
+ExecStart=$NODE $RUNTIME/server.cjs
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=yes
@@ -129,3 +146,4 @@ code="$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' --max-time 10 "htt
 trap - EXIT
 echo "TasksViewer login ready: https://$HOST"
 echo "Backup: $BACKUP"
+echo "Runtime: $RUNTIME (deploy both files here after future git updates, then restart tasksviewer.service)"
