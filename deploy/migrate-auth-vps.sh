@@ -19,11 +19,11 @@ grep -Fq "$HOST" "$CONF" && grep -q 'basic_auth' "$CONF" || { echo "Unexpected e
 systemctl is-active --quiet caddy
 "$NODE" --check "$APP/server.cjs"
 "$NODE" "$APP/server.cjs" --self-test
-read -r -s -p "New TasksViewer password (at least 12 characters): " PASS
+read -r -s -p "New TasksViewer password (at least 8 characters): " PASS
 echo
 read -r -s -p "Confirm password: " CONFIRM
 echo
-[[ "$PASS" == "$CONFIRM" && "$(printf '%s' "$PASS" | wc -m)" -ge 12 ]] || { unset PASS CONFIRM; echo "Passwords do not match or are too short"; exit 1; }
+[[ "$PASS" == "$CONFIRM" && "$(printf '%s' "$PASS" | wc -m)" -ge 8 ]] || { unset PASS CONFIRM; echo "Passwords do not match or are too short"; exit 1; }
 unset CONFIRM
 BACKUP="$(mktemp -d /root/tasksviewer-auth.XXXXXX)"
 cp -a "$CONF" "$BACKUP/tasksviewer.caddy"
