@@ -261,7 +261,7 @@ async function selfTest() {
   const cookie = auth.cookie().split(";")[0];
   assert(auth.valid(cookie));
   // Invalidate sessions issued by the previous password-only admin login.
-  const oldPayload=Date.now()+"."+crypto.randomBytes(16).toString("hex");
+  const oldPayload=time+"."+crypto.randomBytes(16).toString("hex");
   const oldSignature=crypto.createHmac("sha256",Buffer.from(key,"hex")).update("tasksviewer-session-v1:"+hash+":"+oldPayload).digest("hex");
   assert(!auth.valid(COOKIE+"="+oldPayload+"."+oldSignature));
   assert(!auth.valid(cookie.slice(0,-1)+(cookie.endsWith("a")?"b":"a")));
