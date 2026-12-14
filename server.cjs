@@ -183,7 +183,7 @@ async function main() {
     let size = 0;
     for await(const chunk of process.stdin) { size += chunk.length; if(size>1024)throw Error("Password too long"); chunks.push(chunk); }
     const password = Buffer.concat(chunks).toString("utf8");
-    if(password.length<12)throw Error("Use at least 12 characters");
+    if(Array.from(password).length<8)throw Error("Use at least 8 characters");
     console.log("TASKSVIEWER_PASSWORD_HASH=" + await hashPassword(password));
     console.log("TASKSVIEWER_SESSION_KEY=" + crypto.randomBytes(32).toString("hex"));
     return;
