@@ -125,7 +125,7 @@ code="$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' --max-time 5 -H "H
 [[ "$code" == 303 ]] || { echo "Expected HTTP 303 on local /, received: $code" >&2; exit 1; }
 # Check the actual configured password without exposing it in process arguments.
 stage="local password verification"
-code="$(printf '%s' "$PASS" | curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' --max-time 5 -H "Host: $HOST" -H "Origin: https://$HOST" --data-urlencode 'password@-' "$LOCAL/api/auth/login")"
+code="$(printf '%s' "$PASS" | curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' --max-time 5 -H "Host: $HOST" -H "Origin: https://$HOST" --data-urlencode 'username=admin' --data-urlencode 'password@-' "$LOCAL/api/auth/login")"
 unset PASS
 [[ "$code" == 303 ]] || { echo "Password verification failed: HTTP $code"; exit 1; }
 
@@ -151,5 +151,6 @@ code="$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' --max-time 10 "htt
 [[ "$code" == 200 ]] || { echo "Expected HTTP 200 over HTTPS, received: $code" >&2; exit 1; }
 trap - EXIT
 echo "TasksViewer login ready: https://$HOST"
+echo "Administrator username: admin"
 echo "Backup: $BACKUP"
 echo "Runtime: $RUNTIME (use deploy/upgrade-sqlite-vps.sh for future updates)"
