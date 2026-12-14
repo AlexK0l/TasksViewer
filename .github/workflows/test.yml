@@ -14,4 +14,5 @@ jobs:
           node-version: '22'
       - run: node --check server.cjs && node --check workspace.cjs
       - run: node server.cjs --self-test
+      - run: node test/sync-ui.cjs
       - run: for file in deploy/*.sh; do bash -n "$file"; done
