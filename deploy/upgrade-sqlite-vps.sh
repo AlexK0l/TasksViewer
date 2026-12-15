@@ -20,6 +20,7 @@ for file in server.cjs workspace.cjs team.cjs index.html; do [[ -f "$APP/$file" 
 "$NODE" --check "$APP/team.cjs"
 "$NODE" "$APP/server.cjs" --self-test
 "$NODE" "$APP/test/sync-ui.cjs"
+"$NODE" "$APP/test/team.cjs"
 bash -n "$APP/deploy/migrate-auth-vps.sh"
 bash -n "$APP/deploy/backup-vps.sh"
 if [[ ! -e "$UNIT" ]]; then
