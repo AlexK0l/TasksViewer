@@ -328,7 +328,7 @@ async function boot(){
   try{
     const result=await api("/api/me");
     if(me&&me.id!==result.user.id){authLost=true;reportSync("Учётная запись изменилась. Войдите заново.",{retry:false});return}
-    me=result.user;
+    me=result.user;if(Array.isArray(result.directory))directory=result.directory;
     if(!loaded){try{if(sessionStorage.getItem("tasksviewer.scope.v2."+me.id)==="personal")scope="personal"}catch{}await loadScope(scope)}
   }catch(e){if(e.status===401){authLost=true;reportSync("Вход завершён. Откройте страницу входа.",{retry:false})}else reportSync("Сервер недоступен. Повторите попытку.",{retry:true})}
   finally{booting=false}
@@ -343,7 +343,7 @@ async function tick(){
     const profile=await api("/api/me");
     if(mine!==epoch||gen!==generation||dirty()||loading||draft||dragged)return;
     if(profile.user.id!==me.id){authLost=true;reportSync("Учётная запись изменилась. Войдите заново.",{retry:false});return}
-    const roleChanged=me.role!==profile.user.role;me=profile.user;updateAccess();
+    const roleChanged=me.role!==profile.user.role;me=profile.user;if(Array.isArray(profile.directory))directory=profile.directory;updateAccess();
     const data=await api(urlFor(roleChanged?undefined:base));
     if(mine!==epoch||gen!==generation||dirty()||loading||draft||dragged)return;
     if(data)applyRemote(data);else if(roleChanged)render();
@@ -485,7 +485,7 @@ $("upload-file").onclick=async()=>{
     if(draft===target){$("file-upload").value="";await loadCardInfo();notify("Вложение добавлено")}
   }catch(e){notify(e.message)}finally{$("upload-file").disabled=false}
 };
-$("task-person").onchange=()=>{const name=personName($("task-person").value);if(name)$("task-assignee").value=name};
+$("task-person").onchange=()=>{$("task-assignee").value=personName($("task-person").value)};
 function openTask(colId,id=null){if(!id&&!writable())return;const b=board(),col=b?.columns.find(x=>x.id===colId);if(!col)return;const existing=id?findCard(id,b):null;if(id&&!existing)return;if(!id&&col.cards.length>=2000){notify("Достигнут предел карточек");return}const task=existing?JSON.parse(JSON.stringify(existing.card)):makeCard("");draft={boardId:b.id,id,originalColumn:colId,task,offset:0};
 $("dialog-title").textContent=id?"Карточка задачи":"Новая карточка";$("task-title").value=task.title;$("task-desc").value=task.description;$("task-due").value=task.due;$("task-priority").value=task.priority;$("task-assignee").value=task.assignee;$("task-labels").value=task.labels.join(", ");$("task-column").replaceChildren(...b.columns.map(c=>{const o=el("option","",c.title);o.value=c.id;return o}));$("task-column").value=colId;$("check-input").value="";$("comment-input").value="";$("delete-task").hidden=!id;$("move-up").hidden=!id;$("move-down").hidden=!id;fillTaskExtras(b,task,col);renderDraft();for(const id of ["task-title","task-desc","task-due","task-priority","task-assignee","task-labels","task-column","task-person","task-collaborators","task-watchers","task-start","task-done","task-estimate","task-spent","task-repeat","task-depends","task-parent"]){$(id).disabled=!writable()}$("cancel-task").textContent=writable()?"Отмена":"Закрыть";$("task-dialog").showModal();updateAccess();if(writable())$("task-title").focus();else $("close-dialog").focus();void loadCardInfo()}
 function renderDraft(){if(!draft)return;const t=draft.task,cl=$("checklist");cl.replaceChildren();$("check-progress").textContent=t.checklist.length?t.checklist.filter(x=>x.done).length+"/"+t.checklist.length:"";t.checklist.forEach(item=>{const row=el("div","check-row"),check=el("input");check.type="checkbox";check.checked=item.done;check.disabled=!writable();check.setAttribute("aria-label",item.text);check.addEventListener("change",()=>{item.done=check.checked;renderDraft()});row.append(check,el("span",item.done?"done":"",item.text),writeButton("✕","icon danger",()=>{t.checklist=t.checklist.filter(x=>x.id!==item.id);renderDraft()},"Удалить пункт "+item.text));cl.append(row)});
@@ -683,8 +683,51 @@ function showTemplates(root){
   for(const [name,columns] of templates){const row=el("div","view-card"),line=el("div","detail-row");line.append(el("strong","grow",name),button("Создать","primary",()=>createTemplate(name,columns)));row.append(line,el("p","muted",columns.join(" → ")));root.append(row)}
   if(board())root.append(button("Скопировать структуру текущей доски","ghost",()=>createTemplate(board().title+" — копия",board().columns)))
 }
+async function showTwoFactor(root){
+  root.replaceChildren(el("h3","","Двухфакторная защита"),el("p","muted","Загрузка…"));
+  const endpoint=actorQuery("/api/profile/2fa");
+  function field(label,type="text"){
+    const input=el("input");input.type=type;input.required=true;
+    if(type==="password")input.autocomplete="current-password";else input.autocomplete="one-time-code";
+    const wrap=el("label","full",label);wrap.append(input);return {wrap,input}
+  }
+  function reenter(message,codes=[]){
+    root.replaceChildren(el("h3","","Двухфакторная защита"),el("p","",message));
+    if(codes.length){
+      root.append(el("p","note","Сохраните эти одноразовые резервные коды в безопасном месте. Повторно они не показываются."));
+      const text=el("pre","view-card",codes.join("\n"));root.append(text,button("Скопировать коды","ghost",()=>{if(navigator.clipboard)navigator.clipboard.writeText(codes.join("\n")).then(()=>notify("Коды скопированы")).catch(()=>notify("Скопируйте коды вручную"))}));
+    }
+    root.append(button("Войти заново","primary",()=>location.assign("/login")));
+  }
+  try{
+    const status=await api(endpoint);root.replaceChildren(el("h3","","Двухфакторная защита"),el("p","",status.enabled?"Включена · осталось резервных кодов: "+status.recoveryCount:"Не включена"));
+    const form=el("form","form-grid"),password=field("Текущий пароль","password");form.append(password.wrap);
+    let code=null;if(status.enabled){code=field("Код приложения или резервный код");form.append(code.wrap)}
+    const submit=el("button","primary",status.enabled?"Отключить 2FA":"Настроить 2FA");submit.type="submit";form.append(submit);root.append(form);
+    form.onsubmit=async e=>{
+      e.preventDefault();submit.disabled=true;
+      try{
+        if(status.enabled){
+          if(!confirm("Отключить двухфакторную защиту и завершить сеансы?"))return;
+          await api(endpoint,{actor:me.id,action:"disable",current:password.input.value,code:code.input.value});reenter("Защита отключена. Войдите заново.");
+        }else{
+          const data=await api(endpoint,{actor:me.id,action:"begin",current:password.input.value});
+          root.replaceChildren(el("h3","","Настройка 2FA"),el("p","note","Добавьте аккаунт TasksViewer в приложение-аутентификатор вручную: тип TOTP, 6 цифр, период 30 секунд, SHA-1. Ключ действителен 10 минут."),el("pre","view-card",data.secret));
+          const verify=el("form","form-grid"),otp=field("Шестизначный код приложения"),confirmButton=el("button","primary","Подтвердить");confirmButton.type="submit";otp.input.inputMode="numeric";otp.input.maxLength=6;verify.append(otp.wrap,confirmButton);root.append(verify);
+          verify.onsubmit=async event=>{
+            event.preventDefault();confirmButton.disabled=true;
+            try{const result=await api(endpoint,{actor:me.id,action:"confirm",code:otp.input.value});reenter("Защита включена. Сохраните коды, затем войдите заново с новым кодом приложения.",result.codes)}
+            catch(err){notify(err.message)}finally{otp.input.value="";confirmButton.disabled=false}
+          };
+        }
+      }catch(err){notify(err.message)}finally{password.input.value="";if(code)code.input.value="";submit.disabled=false}
+    }
+  }catch(err){root.replaceChildren(el("h3","","Двухфакторная защита"),el("p","overdue-text",err.message))}
+}
+
 function showSettings(root){
   root.append(el("p","","Пользователь: "+me.name+" · "+me.login),el("p","muted","Тема изменяется кнопкой в верхней панели."));
+  const twoFactor=el("section","view-section");root.append(twoFactor);void showTwoFactor(twoFactor);
   if(me.id==="admin"){root.append(el("p","note","Пароль основной учётной записи изменяется администратором VPS. Здесь он не отображается."));return}
   const form=el("form","form-grid"),old=el("input"),next=el("input"),repeat=el("input"),submit=el("button","primary","Сменить пароль");
   for(const input of [old,next,repeat]){input.type="password";input.required=true;input.minLength=8;input.maxLength=128}
