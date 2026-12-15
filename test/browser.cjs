@@ -45,6 +45,14 @@ async function post(page,url,body){const r=await page.request.post(base+url,{hea
   base="https://127.0.0.1:"+await listen(proxy);
   browser=await chromium.launch({headless:true});
   const admin=await login("admin"),p=admin.page;
+  await p.setViewportSize({width:1440,height:900});
+  const initialTheme=await p.locator("html").getAttribute("data-theme");
+  await p.locator("#theme-toggle").click();
+  const nextTheme=await p.locator("html").getAttribute("data-theme");assert.notEqual(initialTheme,nextTheme);
+  await p.reload();await synced(p);assert.equal(await p.locator("html").getAttribute("data-theme"),nextTheme);
+  await p.locator("#theme-toggle").click();
+  await p.locator("#top-actions summary").click();assert(await p.locator("#export").isVisible());
+  await p.keyboard.press("Escape");assert.equal(await p.locator("#export").isVisible(),false);
   const alice=await post(p,"/api/members",{login:"alice",name:"Alice",role:"editor",password});assert.equal(alice.status,201);
   const bob=await post(p,"/api/members",{login:"bob",name:"Bob",role:"viewer",password});assert.equal(bob.status,201);
   await p.reload();await synced(p);
@@ -69,7 +77,11 @@ async function post(page,url,body){const r=await page.request.post(base+url,{hea
   await editor.page.locator("#boards button").filter({hasText:"Closed board"}).waitFor();
   await editor.page.getByRole("button",{name:"Мои задачи",exact:true}).click();
   await editor.page.locator("#overview-content button").filter({hasText:"Alice task"}).waitFor();
-  await editor.page.locator("#overview-close").click();
+  assert.equal(await editor.page.locator("#board-page").isVisible(),false);
+  assert.equal(await editor.page.getByRole("button",{name:"Мои задачи",exact:true}).getAttribute("aria-current"),"page");
+  await editor.page.locator("#boards button").filter({hasText:"Closed board"}).click();
+  assert(await editor.page.locator("#board-page").isVisible());
+  assert.equal(await editor.page.locator("#overview-dialog").isVisible(),false);
   await editor.page.getByRole("button",{name:"Календарь",exact:true}).click();
   await editor.page.locator(".calendar-grid").waitFor();
   await editor.page.locator("#overview-close").click();
@@ -82,6 +94,15 @@ async function post(page,url,body){const r=await page.request.post(base+url,{hea
   await p.getByRole("button",{name:"Архив и корзина",exact:true}).click();await p.locator("#overview-content button").filter({hasText:"Alice task"}).click();
   await p.locator("#task-dialog").waitFor();p.once("dialog",d=>d.accept());await p.locator("#delete-task").click();await synced(p);
   await p.locator(".task-title").filter({hasText:"Alice task"}).waitFor();
+  await editor.page.setViewportSize({width:390,height:844});
+  const mobileWidth=await editor.page.locator("body").evaluate(node=>node.scrollWidth);
+  assert(mobileWidth<=391,"Unexpected horizontal page overflow: "+mobileWidth);
+  await editor.page.locator("#boards button").filter({hasText:"Closed board"}).click();
+  await editor.page.locator(".task-title").filter({hasText:"Alice task"}).click();
+  assert(await editor.page.locator("#task-title").isVisible());
+  await editor.page.locator("#task-planning-extra summary").click();
+  assert(await editor.page.locator("#task-estimate").isVisible());
+  await editor.page.locator("#close-dialog").click();
   assert.deepEqual([...admin.errors,...editor.errors,...viewer.errors],[]);
   console.log("Chromium: login, assignment, comments, attachment, restricted board, My Tasks, calendar and archive passed");
 })().catch(error=>{console.error(error);console.error(logs.join(""));process.exitCode=1}).finally(async()=>{
