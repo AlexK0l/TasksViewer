@@ -12,8 +12,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check server.cjs && node --check workspace.cjs && node --check team.cjs
+      - run: node --check server.cjs && node --check workspace.cjs && node --check team.cjs && node --check totp.cjs
       - run: node server.cjs --self-test
       - run: node test/sync-ui.cjs
       - run: node test/team.cjs
+      - run: node test/totp.cjs
       - run: for file in deploy/*.sh; do bash -n "$file"; done
