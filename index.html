@@ -108,70 +108,7 @@ function moveCard(board, cardId, columnId, beforeId=null) {
   to.cards.splice(target<0?to.cards.length:target,0,card);
   return true;
 }
-function validateState(s) {
-  if(!s||s.version!==1||!Array.isArray(s.boards)||s.boards.length>100)throw Error("Неверный формат файла");
-  const ids=new Set();
-  const id=v=>{if(typeof v!=="string"||!v||v.length>100||ids.has(v))throw Error("Некорректный или повторяющийся ID");ids.add(v);return v};
-  const str=(v,max=10000)=>{if(typeof v!=="string"||v.length>max)throw Error("Некорректное текстовое поле");return v};
-  const arr=(v,max)=>{if(!Array.isArray(v)||v.length>max)throw Error("Некорректный список");return v};
-  const required=(v,max)=>{const a=str(v,max).trim();if(!a)throw Error("Пустое название");return a};
-  const opt=(v,max=10000)=>v===undefined?"":str(v,max);
-  const flag=v=>{if(v===undefined)return false;if(typeof v!=="boolean")throw Error("Некорректный признак");return v};
-  const refs=v=>v===undefined?[]:[...new Set(arr(v,100).map(x=>required(x,100)))];
-  const minutes=v=>{if(v===undefined)return 0;if(!Number.isSafeInteger(v)||v<0||v>10000000)throw Error("Некорректные трудозатраты");return v};
-  const date=v=>{const d=opt(v,10);if(d&&!/^\d{4}-\d{2}-\d{2}$/.test(d))throw Error("Некорректная дата");return d};
-  const repeat=v=>{if(v===undefined)return "none";if(!["none","daily","weekly","monthly"].includes(v))throw Error("Некорректный повтор");return v};
-  const boards=s.boards.map(b=>({id:id(b.id),title:required(b.title,120),department:opt(b.department,80),archived:flag(b.archived),columns:arr(b.columns,100).map(c=>({id:id(c.id),title:required(c.title,120),done:flag(c.done),cards:arr(c.cards,2000).map(t=>{
-    const due=str(t.due,10);if(due&&!/^\d{4}-\d{2}-\d{2}$/.test(due))throw Error("Некорректная дата");
-    if(!["none","low","medium","high"].includes(t.priority))throw Error("Некорректный приоритет");
-    return {id:id(t.id),title:required(t.title,200),description:str(t.description),due,priority:t.priority,assignee:opt(t.assignee,120),assigneeId:opt(t.assigneeId,100),collaborators:refs(t.collaborators),watchers:refs(t.watchers),start:date(t.start),done:flag(t.done),archived:flag(t.archived),estimate:minutes(t.estimate),spent:minutes(t.spent),repeat:repeat(t.repeat),dependsOn:refs(t.dependsOn),parentId:opt(t.parentId,100),labels:arr(t.labels,12).map(l=>required(l,40)),checklist:arr(t.checklist,200).map(x=>{if(typeof x.done!=="boolean")throw Error("Некорректный пункт");return {id:id(x.id),text:required(x.text,300),done:x.done}}),comments:arr(t.comments,300).map(x=>({id:id(x.id),text:required(x.text,2000),date:str(x.date,40)}))};
-  })}))}));
-  return {version:1,active:boards.some(b=>b.id===s.active)?s.active:(boards[0]?.id||null),boards};
-}
-
-const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const byId=items=>new Map(items.map(x=>[x.id,x]));
-function failure(message,status=400){const e=Error(message);e.status=status;throw e;}
-// Three-way merge: concurrent edits to different cards can coexist. Conflicting
-// edits to the same card or column/card ordering are rejected, never overwritten.
-function mergeValue(base,current,next){
-  if(eq(next,base))return current;
-  if(eq(current,base)||eq(current,next))return next;
-  failure("Одновременное изменение одного объекта",409);
-}
-function mergeBoard(base,current,next){
-  if(eq(next,base))return current;
-  if(eq(current,base)||eq(current,next))return next;
-  if(!base||!current||!next)failure("Доска одновременно изменена или удалена",409);
-  const structure=b=>b.columns.map(({id,title,done})=>({id,title,done}));
-  const index=b=>new Map(b.columns.flatMap(c=>c.cards.map(card=>[card.id,{column:c.id,card}])));
-  const orders=b=>new Map(b.columns.map(c=>[c.id,c.cards.map(t=>t.id)]));
-  const columns=mergeValue(structure(base),structure(current),structure(next));
-  const a=index(base),b=index(current),c=index(next),merged=new Map();
-  for(const id of new Set([...a.keys(),...b.keys(),...c.keys()])){
-    const value=mergeValue(a.get(id),b.get(id),c.get(id));if(value)merged.set(id,value);
-  }
-  const ao=orders(base),bo=orders(current),co=orders(next),seen=new Set();
-  const result={id:base.id,title:mergeValue(base.title,current.title,next.title),
-    department:mergeValue(base.department,current.department,next.department),
-    archived:mergeValue(base.archived,current.archived,next.archived),
-    columns:columns.map(col=>({...col,cards:mergeValue(ao.get(col.id)||[],bo.get(col.id)||[],co.get(col.id)||[]).map(id=>{
-      const item=merged.get(id);if(!item||item.column!==col.id||seen.has(id))failure("Конфликт порядка карточек",409);
-      seen.add(id);return item.card;
-    })}))};
-  if(seen.size!==merged.size)failure("Конфликт перемещения карточек",409);
-  return result;
-}
-function mergeVisible(base,current,next){
-  const a=byId(base.boards),b=byId(current.boards),c=byId(next.boards),out=new Map(b);
-  for(const id of new Set([...a.keys(),...c.keys()])){
-    if(eq(a.get(id),c.get(id)))continue;
-    const merged=mergeBoard(a.get(id),b.get(id),c.get(id));
-    if(merged)out.set(id,merged);else out.delete(id);
-  }
-  return {version:1,active:null,boards:[...out.values()]};
-}
-
+/* TASKSVIEWER_MODEL */
 const $=id=>document.getElementById(id);
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
 const LEGACY_STORE="tasksviewer.v1";
@@ -427,7 +364,7 @@ function fillTaskExtras(b,t,col){
 }
 function readTaskExtras(t,dest){
   const assigneeId=$("task-person").value;
-  return {assigneeId,assignee:assigneeId||t.assigneeId?"":t.assignee||"",collaborators:selected("task-collaborators"),watchers:selected("task-watchers"),start:$("task-start").value,done:!!($("task-done").checked||dest.done),estimate:Number($("task-estimate").value||0),spent:Number($("task-spent").value||0),repeat:$("task-repeat").value,dependsOn:selected("task-depends"),parentId:$("task-parent").value};
+  return {assigneeId,assignee:assigneeId?(assigneeId===t.assigneeId&&!personName(assigneeId)?t.assignee||"":""):(t.assigneeId?"":t.assignee||""),collaborators:selected("task-collaborators"),watchers:selected("task-watchers"),start:$("task-start").value,done:!!($("task-done").checked||dest.done),estimate:Number($("task-estimate").value||0),spent:Number($("task-spent").value||0),repeat:$("task-repeat").value,dependsOn:selected("task-depends"),parentId:$("task-parent").value};
 }
 function cardUrl(route,d=draft){return route+"?actor="+encodeURIComponent(me.id)+"&scope="+encodeURIComponent(scope)+"&board="+encodeURIComponent(d.boardId)+"&card="+encodeURIComponent(d.id)}
 function stamp(value){const d=new Date(value);return Number.isNaN(d.getTime())?String(value||""):d.toLocaleString("ru-RU")}
