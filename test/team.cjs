@@ -1,0 +1,81 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),os=require("node:os"),path=require("node:path");
+const {openStore,backup,validateState}=require("../workspace.cjs");
+const {teamStore}=require("../team.cjs");
+const clone=x=>JSON.parse(JSON.stringify(x));
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),"tasksviewer-team-"));
+const filename=path.join(dir,"db.sqlite");
+let store,restored;
+try{
+  store=openStore(filename);
+  const team=teamStore(store);
+  const hash="scrypt:"+"a".repeat(32)+":"+"b".repeat(128);
+  const admin={id:"admin",name:"Owner",role:"admin"};
+  const alice=store.addMember({login:"alice",name:"Alice",role:"editor",hash});
+  const bob=store.addMember({login:"bob",name:"Bob",role:"editor",hash});
+  const reader=store.addMember({login:"reader",name:"Reader",role:"viewer",hash});
+  const task=(id,title)=>({id,title,description:"",due:"",priority:"none",assignee:"",labels:[],checklist:[],comments:[]});
+  const state={version:1,active:null,boards:[
+    {id:"board1",title:"Restricted",columns:[{id:"col1",title:"Todo",cards:[task("a","One"),task("b","Two")]}]},
+    {id:"board2",title:"Open",columns:[{id:"col2",title:"Todo",cards:[task("c","Three")]}]}
+  ]};
+  // Legacy snapshot created by the old API is still readable.
+  store.write("shared",0,state);
+  assert.equal(team.read(admin,"shared").state.boards.length,2);
+  const base=team.read(admin,"shared");
+  const left=clone(base.state),right=clone(base.state);
+  left.boards[0].columns[0].cards[0].title="Alice edit";
+  right.boards[0].columns[0].cards[1].title="Bob edit";
+  assert.equal(team.write(alice,"shared",base.revision,left,base.state).revision,2);
+  const merged=team.write(bob,"shared",base.revision,right,base.state);
+  assert.deepEqual(merged.state.boards[0].columns[0].cards.map(x=>x.title),["Alice edit","Bob edit"]);
+  const conflict=clone(base.state);conflict.boards[0].columns[0].cards[0].title="Conflicting edit";
+  assert.throws(()=>team.write(bob,"shared",base.revision,conflict,base.state),e=>e.status===409);
+  const assigned=clone(merged.state);
+  assigned.boards[0].columns[0].cards[0].assigneeId=bob.id;
+  assigned.boards[0].columns[0].cards[0].comments.push({id:"comment1",text:"A comment",date:new Date().toISOString()});
+  const saved=team.write(alice,"shared",merged.revision,assigned,merged.state);
+  assert.equal(team.inbox(bob).length,1);
+  assert.equal(team.cardInfo(admin,"shared","board1","a").authors.find(x=>x.comment==="comment1").actor,alice.id);
+  const forged=clone(saved.state);forged.boards[0].columns[0].cards[0].comments[0].text="Forged";
+  assert.throws(()=>team.write(bob,"shared",saved.revision,forged,saved.state),/комментарии нельзя изменять/);
+  const file=team.upload(alice,"shared","board1","a","example.txt",Buffer.from("hello"));
+  assert.equal(Buffer.from(team.file(bob,file.id).content).toString(),"hello");
+  const acl=team.getAccess(admin,"board1");
+  team.setAccess(admin,"board1",{revision:acl.revision,restricted:true,rules:[{id:alice.id,role:"viewer"},{id:reader.id,role:"editor"}]});
+  assert.equal(team.read(bob,"shared").state.boards.length,1);
+  assert.equal(team.read(alice,"shared").permissions.board1,"viewer");
+  assert.equal(team.read(reader,"shared").permissions.board1,"viewer");
+  assert.equal(team.inbox(bob).length,0);
+  assert.throws(()=>team.cardInfo(bob,"shared","board1","a"),e=>e.status===404);
+  assert.throws(()=>team.file(bob,file.id),e=>e.status===404);
+  assert.throws(()=>team.removeFile(alice,file.id),e=>e.status===403);
+  const stale=clone(saved.state);stale.boards[0].title="Unauthorized stale change";
+  assert.throws(()=>team.write(bob,"shared",saved.revision,stale,saved.state),e=>e.status===403);
+  const av=team.read(alice,"shared"),attempt=clone(av.state);attempt.boards[0].title="Readonly";
+  assert.throws(()=>team.write(alice,"shared",av.revision,attempt,av.state),e=>e.status===403);
+  const bv=team.read(bob,"shared"),newState=clone(bv.state);newState.boards[0].title="Open edited";
+  team.write(bob,"shared",bv.revision,newState,bv.state);
+  assert.equal(team.read(admin,"shared").state.boards.find(b=>b.id==="board1").title,"Restricted");
+  assert.equal(team.overview(bob).tasks.some(t=>t.boardId==="board1"),false);
+  assert.equal(team.history(bob,"shared").some(e=>e.board==="board1"),false);
+  // A personal workspace is scoped to the current account, not to an arbitrary ID.
+  team.write(bob,"personal",0,{version:1,boards:[{id:"private",title:"Private",columns:[]}]});
+  assert.equal(team.read(alice,"personal").state.boards.length,0);
+  assert.throws(()=>team.read(alice,"personal:"+bob.id));
+  const adm=team.read(admin,"shared"),archived=clone(adm.state);
+  archived.boards[0].columns[0].cards[0].archived=true;
+  const arc=team.write(admin,"shared",adm.revision,archived,adm.state);
+  assert(team.overview(admin).tasks.find(t=>t.id==="a").archived);
+  assert.equal(team.cardInfo(admin,"shared","board1","a").files.length,1);
+  const cycle=clone(arc.state);cycle.boards[0].columns[0].cards[0].dependsOn=["b"];cycle.boards[0].columns[0].cards[1].dependsOn=["a"];
+  assert.throws(()=>team.write(admin,"shared",arc.revision,cycle,arc.state),/Циклическая/);
+  const blocked=clone(arc.state);blocked.boards[0].columns[0].cards[1].dependsOn=["a"];blocked.boards[0].columns[0].cards[1].done=true;
+  assert.throws(()=>team.write(admin,"shared",arc.revision,blocked,arc.state),/Сначала выполните/);
+  const snapshot=path.join(dir,"backup.sqlite");backup(filename,snapshot);
+  restored=openStore(snapshot);const restoredTeam=teamStore(restored);
+  assert.equal(Buffer.from(restoredTeam.file(admin,file.id).content).toString(),"hello");
+  assert.equal(restoredTeam.read(bob,"shared").state.boards.length,1);
+  assert(restoredTeam.history(admin,"shared").length>0);
+  console.log("Team: legacy migration, independent card edits, conflicts, ACL isolation, author attribution, file access, archive, dependencies and backup passed");
+}finally{restored?.close();store?.close();fs.rmSync(dir,{recursive:true,force:true})}
