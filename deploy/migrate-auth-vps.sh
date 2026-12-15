@@ -13,7 +13,7 @@ UNIT=/etc/systemd/system/tasksviewer.service
 ENV=/etc/tasksviewer.env
 NODE="$(command -v node || true)"
 [[ "$NODE" == /usr/bin/node || "$NODE" == /usr/local/bin/node ]] || { echo "System-wide Node.js required"; exit 1; }
-[[ -f "$APP/server.cjs" && -f "$APP/workspace.cjs" && -f "$APP/index.html" && -f "$CONF" ]] || { echo "Missing expected files"; exit 1; }
+[[ -f "$APP/server.cjs" && -f "$APP/workspace.cjs" && -f "$APP/team.cjs" && -f "$APP/index.html" && -f "$CONF" ]] || { echo "Missing expected files"; exit 1; }
 [[ ! -e "$UNIT" && ! -e "$ENV" && ! -e "$RUNTIME" && ! -L "$RUNTIME" ]] || { echo "Already installed; stop and inspect before modifying"; exit 1; }
 grep -Fq "import $CONF" /etc/caddy/Caddyfile || { echo "Expected Caddy import not found"; exit 1; }
 grep -Fq "$HOST" "$CONF" && grep -q 'basic_auth' "$CONF" || { echo "Unexpected existing TasksViewer configuration"; exit 1; }
@@ -22,6 +22,7 @@ systemctl is-active --quiet caddy
 "$NODE" -e 'require("node:sqlite")' || { echo "Node.js 22.13+ with node:sqlite is required; do not upgrade shared Node automatically"; exit 1; }
 "$NODE" --check "$APP/server.cjs"
 "$NODE" --check "$APP/workspace.cjs"
+"$NODE" --check "$APP/team.cjs"
 "$NODE" "$APP/server.cjs" --self-test
 read -r -s -p "New TasksViewer password (at least 8 characters): " PASS
 echo
@@ -55,7 +56,7 @@ rollback() {
         systemctl disable --now tasksviewer.service 2>/dev/null || true
         rm -f "$UNIT" "$ENV"
         if [[ "$runtime_created" == 1 ]]; then
-            rm -f "$RUNTIME/server.cjs" "$RUNTIME/workspace.cjs" "$RUNTIME/index.html"
+            rm -f "$RUNTIME/server.cjs" "$RUNTIME/workspace.cjs" "$RUNTIME/team.cjs" "$RUNTIME/index.html"
             rmdir "$RUNTIME" || true
         fi
         systemctl daemon-reload
@@ -68,11 +69,13 @@ mkdir -m 0755 "$RUNTIME"
 runtime_created=1
 install -o root -g root -m 0644 "$APP/server.cjs" "$RUNTIME/server.cjs"
 install -o root -g root -m 0644 "$APP/workspace.cjs" "$RUNTIME/workspace.cjs"
+install -o root -g root -m 0644 "$APP/team.cjs" "$RUNTIME/team.cjs"
 install -o root -g root -m 0644 "$APP/index.html" "$RUNTIME/index.html"
 # Verify access as an unprivileged user before creating the service.
 runuser -u nobody -- test -x "$RUNTIME"
 runuser -u nobody -- test -r "$RUNTIME/server.cjs"
 runuser -u nobody -- test -r "$RUNTIME/workspace.cjs"
+runuser -u nobody -- test -r "$RUNTIME/team.cjs"
 runuser -u nobody -- test -r "$RUNTIME/index.html"
 runuser -u nobody -- "$NODE" "$RUNTIME/server.cjs" --self-test
 stage="create credentials"
