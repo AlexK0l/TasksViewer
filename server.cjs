@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { promisify } = require("node:util");
 const {openStore,workspaceScope,mayWrite,normalizeLogin,validLogin,clearMemberCookie,MAX_STATE_BYTES,selfTest:sqliteTest} = require("./workspace.cjs");
-const {teamStore,MAX_FILE,failure}=require("./team.cjs");
+const {teamStore,renderModel,MAX_FILE,failure}=require("./team.cjs");
 const {makeTotp,resetTotp,totpCode,decode32}=require("./totp.cjs");
 const scrypt = promisify(crypto.scrypt);
 const COOKIE = "__Host-tasksviewer_session";
@@ -76,7 +76,7 @@ function makeServer({auth, host, boardHtml, store, sessionKey}) {
   let uploads=0;
   const marker = '<button id="export"';
   if (!boardHtml.includes(marker)) throw Error("Board toolbar marker not found");
-  const board = boardHtml.replace("</head>",'<link rel="manifest" href="/manifest.webmanifest"></head>').replace('<html lang="ru">','<html lang="ru" data-server="1">').replace(marker, '<form method="post" action="/api/auth/logout" style="margin:0"><button class="ghost" type="submit">Выйти</button></form>' + marker);
+  const board = renderModel(boardHtml).replace("</head>",'<link rel="manifest" href="/manifest.webmanifest"></head>').replace('<html lang="ru">','<html lang="ru" data-server="1">').replace(marker, '<form method="post" action="/api/auth/logout" style="margin:0"><button class="ghost" type="submit">Выйти</button></form>' + marker);
   const origin = "https://" + host;
   const attempts = new Map();
   let globalWindow = {start: 0, count: 0}, inFlight = 0;
@@ -357,7 +357,8 @@ function makeServer({auth, host, boardHtml, store, sessionKey}) {
 async function selfTest() {
   const assert = require("node:assert/strict");
   const vm=require("node:vm");
-  for(const html of [loginPage(),membersPage(),fs.readFileSync(path.join(__dirname,"index.html"),"utf8")]){
+  const boardHtml=fs.readFileSync(path.join(__dirname,"index.html"),"utf8");
+  for(const html of [loginPage(),membersPage(),renderModel(boardHtml)]){
     const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];assert(scripts.length>0);for(const match of scripts)new vm.Script(match[1]);
   }
   const pass = "test only - not a deployment secret";
@@ -377,7 +378,7 @@ async function selfTest() {
   assert(!makeAuth(hash,crypto.randomBytes(32).toString("hex")).valid(cookie));
   const host = "tasks.example.test";
   const store=openStore(":memory:");
-  const server = makeServer({auth,host,store,sessionKey:key,boardHtml:'<!doctype html><button id="export">Export</button>'});
+  const server = makeServer({auth,host,store,sessionKey:key,boardHtml});
   await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
   function request(route, method="GET", headers={}, body="") {
     return new Promise((resolve,reject)=>{
@@ -401,7 +402,7 @@ async function selfTest() {
     r = await request("/api/auth/login","POST",form,"username=admin&password="+encodeURIComponent(pass)); assert.equal(r.status,303);
     const set = r.headers["set-cookie"][0]; assert(set.includes("HttpOnly")&&set.includes("Secure")&&set.includes("SameSite=Strict"));
     const adminCookie=set.split(";")[0];
-    r = await request("/","GET",{Cookie:adminCookie});assert.equal(r.status,200);assert(r.body.includes("/api/auth/logout"));
+    r = await request("/","GET",{Cookie:adminCookie});assert.equal(r.status,200);assert(r.body.includes("/api/auth/logout"));assert(r.body.includes("function validateState(s)"));assert(!r.body.includes("/* TASKSVIEWER_MODEL */"));assert(!r.body.includes('id="task-assignee"'));
     const jsonHeaders={Cookie:adminCookie,Origin:"https://"+host,"Content-Type":"application/json"};
     const state={version:1,active:null,boards:[{id:"b",title:"Test",columns:[]}]};
     r=await request("/api/workspace?scope=shared");assert.equal(r.status,401);
