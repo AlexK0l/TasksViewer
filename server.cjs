@@ -7,6 +7,7 @@ const path = require("node:path");
 const { promisify } = require("node:util");
 const {openStore,workspaceScope,mayWrite,normalizeLogin,validLogin,clearMemberCookie,MAX_STATE_BYTES,selfTest:sqliteTest} = require("./workspace.cjs");
 const {teamStore,MAX_FILE,failure}=require("./team.cjs");
+const {makeTotp,resetTotp,totpCode,decode32}=require("./totp.cjs");
 const scrypt = promisify(crypto.scrypt);
 const COOKIE = "__Host-tasksviewer_session";
 const MAX_AGE = 30 * 24 * 60 * 60;
@@ -62,7 +63,7 @@ function loginPage(error = "") {
     ':root[data-theme="dark"]{color-scheme:dark;--bg:#101720;--panel:#182334;--text:#e7edf6;--muted:#b3c2d4;--line:#52637a;--error:#ffb8bf;--blue:#2563eb}'+
     '*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);padding:20px}main{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:32px;box-shadow:0 12px 40px #0f172a15}'+
     '.mark{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;width:42px;height:42px;padding:9px;border-radius:11px;background:var(--blue)}.mark i{background:white;border-radius:3px}.mark i+i{height:65%}h1{font-size:26px;margin:18px 0 8px}p{color:var(--muted);line-height:1.55}label{display:block;font-weight:650;margin:24px 0 8px}input,button{width:100%;font:inherit;border-radius:9px;padding:12px}input{border:1px solid var(--line);background:var(--panel);color:var(--text)}button{margin-top:16px;background:var(--blue);color:white;border:0;font-weight:650;cursor:pointer}input:focus-visible,button:focus-visible{outline:3px solid #93c5fd;outline-offset:3px}.error{color:var(--error);min-height:1.4em;font-size:14px}.login-theme{display:flex;justify-content:flex-end;margin-bottom:20px}.theme-toggle{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:40px;height:40px;padding:0;border:1px solid var(--line);border-radius:9px;cursor:pointer;background:var(--panel)}.theme-toggle svg{display:block;flex-shrink:0}.theme-toggle .theme-sun{display:none}:root[data-theme="dark"] .theme-toggle .theme-moon{display:none}:root[data-theme="dark"] .theme-toggle .theme-sun{display:block}.theme-toggle{color:var(--text);margin:0}.theme-toggle:hover{background:var(--bg)}</style></head>'+
-    '<body><main>' + THEME_BUTTON + '<div class="mark" aria-hidden="true"><i></i><i></i></div><h1>TasksViewer</h1><p>Введите логин и пароль. Вход сохраняется на 30 дней.</p><form action="/api/auth/login" method="post"><label for="username">Логин</label><input id="username" name="username" type="text" maxlength="40" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus><label for="password">Пароль</label><input id="password" name="password" type="password" maxlength="1024" autocomplete="current-password" required><button type="submit">Войти</button></form><p class="error" role="alert">'+error+'</p></main></body></html>';
+    '<body><main>' + THEME_BUTTON + '<div class="mark" aria-hidden="true"><i></i><i></i></div><h1>TasksViewer</h1><p>Введите логин и пароль. Вход сохраняется на 30 дней.</p><form action="/api/auth/login" method="post"><label for="username">Логин</label><input id="username" name="username" type="text" maxlength="40" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus><label for="password">Пароль</label><input id="password" name="password" type="password" maxlength="1024" autocomplete="current-password" required><label for="otp">Код 2FA (если включена)</label><input id="otp" name="otp" type="text" maxlength="24" autocomplete="one-time-code" placeholder="Код приложения или резервный"><button type="submit">Войти</button></form><p class="error" role="alert">'+error+'</p></main></body></html>';
 }
 
 function membersPage(actorId="admin") {
@@ -75,7 +76,8 @@ function membersPage(actorId="admin") {
 }
 
 function makeServer({auth, host, boardHtml, store, sessionKey}) {
-  const team=teamStore(store);
+  const team=teamStore(store),totp=makeTotp(store.db,sessionKey);
+  const revisionOf=store.db.prepare("SELECT revision FROM workspaces WHERE scope=?");
   const streams=new Set();
   let uploads=0;
   const marker = '<button id="export"';
@@ -110,7 +112,11 @@ function makeServer({auth, host, boardHtml, store, sessionKey}) {
   }
   function json(req,res,status,data){send(req,res,status,JSON.stringify(data),{"Content-Type":"application/json; charset=utf-8"});}
   function principal(req){
-    if(auth.valid(req.headers.cookie))return {id:"admin",login:"admin",name:"Администратор",role:"admin"};
+    if(auth.valid(req.headers.cookie)){
+      const token=String(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith(COOKIE+"="));
+      const issued=Number(token?.slice(COOKIE.length+1).split(".")[0]);
+      if(totp.sessionAllowed("admin",issued))return {id:"admin",login:"admin",name:"Администратор",role:"admin"};
+    }
     return store.memberSession(req.headers.cookie);
   }
   async function readJson(req,max) {
@@ -127,7 +133,7 @@ function makeServer({auth, host, boardHtml, store, sessionKey}) {
     if(!user)return json(req,res,401,{error:"Требуется вход"});
     const get=req.method==="GET"||req.method==="HEAD";
     if(!get&&req.headers.origin!==origin)return json(req,res,403,{error:"Недопустимый источник запроса"});
-    if(route==="/api/me"&&get)return json(req,res,200,{user});
+    if(route==="/api/me"&&get)return json(req,res,200,{user,directory:team.directory()});
     const actorParam=url.searchParams.get("actor");
     if(actorParam!==null&&actorParam!==user.id)return json(req,res,403,{error:"Учётная запись изменилась"});
     if(route==="/api/workspace"){
@@ -163,13 +169,14 @@ function makeServer({auth, host, boardHtml, store, sessionKey}) {
       if(!current||current.id!==user.id)failure("Доступ изменился",403);
       return current;
     }
-    const teamRoutes=new Set(["/api/overview","/api/access","/api/history","/api/inbox","/api/card-info","/api/file","/api/files/upload","/api/files/remove","/api/security","/api/profile/password","/api/events"]);
+    const teamRoutes=new Set(["/api/overview","/api/access","/api/history","/api/inbox","/api/card-info","/api/file","/api/files/upload","/api/files/remove","/api/security","/api/profile/password","/api/profile/2fa","/api/events"]);
     if(teamRoutes.has(route)){
       try {
         if(route==="/api/overview"&&get)return json(req,res,200,team.overview(user));
         if(route==="/api/history"&&get)return json(req,res,200,{events:team.history(user,requested,q("board"),q("card"))});
         if(route==="/api/inbox"&&get)return json(req,res,200,{notices:team.inbox(user)});
         if(route==="/api/security"&&get)return json(req,res,200,{events:team.securityLog(user)});
+        if(route==="/api/profile/2fa"&&get)return json(req,res,200,totp.status(user.id));
         if(route==="/api/access"&&get)return json(req,res,200,team.getAccess(user,q("board")));
         if(route==="/api/card-info"&&get){
           if(!q("board")||!q("card"))failure("Укажите карточку");
@@ -188,7 +195,7 @@ function makeServer({auth, host, boardHtml, store, sessionKey}) {
             try{
               const current=principal(req);
               if(!current||current.id!==user.id){res.end();return}
-              const key=store.read("shared").revision+":"+store.read("personal:"+current.id).revision+":"+current.role;
+              const key=(revisionOf.get("shared")?.revision||0)+":"+(revisionOf.get("personal:"+current.id)?.revision||0)+":"+current.role;
               if(key!==previous){previous=key;res.write("event: change\ndata: 1\n\n");}
               else if(++ticks%5===0)res.write(": heartbeat\n\n");
             }catch{res.end()}
@@ -216,6 +223,24 @@ function makeServer({auth, host, boardHtml, store, sessionKey}) {
         if(route==="/api/access")return json(req,res,200,team.setAccess(current,q("board"),data));
         if(route==="/api/inbox"){team.markSeen(current,data.id??null);return json(req,res,200,{ok:true});}
         if(route==="/api/files/remove"){team.removeFile(current,data.id);return json(req,res,200,{ok:true});}
+        if(route==="/api/profile/2fa"){
+          if(!allowAttempt("2fa:"+current.id))failure("Слишком много попыток. Повторите через минуту",429);
+          inFlight++;
+          try{
+            if(data.action==="confirm"){
+              const result=totp.confirm(current.id,data.code);team.security(current,"2fa_enabled",current.id);
+              return json(req,res,200,result);
+            }
+            if(!["begin","disable"].includes(data.action))failure("Неизвестное действие");
+            const row=current.id==="admin"?null:store.memberByLogin(current.login);
+            const verifier=current.id==="admin"?auth:row?makeAuth(row.password_hash,sessionKey):null;
+            if(!verifier||!await verifier.passwordMatches(data.current))failure("Неверный текущий пароль");
+            const verified=live();
+            if(row&&store.memberByLogin(verified.login)?.password_hash!==row.password_hash)failure("Пароль уже изменился",409);
+            if(data.action==="begin")return json(req,res,200,totp.begin(verified.id));
+            totp.disable(verified.id,data.code);team.security(verified,"2fa_disabled",verified.id);return json(req,res,200,{ok:true});
+          }finally{inFlight--}
+        }
         if(route==="/api/profile/password"){
           if(current.id==="admin")failure("Пароль основной учётной записи меняется на сервере",403);
           if(!passwordOK(data.password)||!passwordOK(data.current))failure("Пароль от 8 символов");
@@ -305,20 +330,21 @@ function makeServer({auth, host, boardHtml, store, sessionKey}) {
         chunks.push(chunk);
       }
       const form=new URLSearchParams(Buffer.concat(chunks).toString("utf8"));
-      const password=form.get("password"),login=normalizeLogin(form.get("username"));
+      const password=form.get("password"),login=normalizeLogin(form.get("username")),code=form.get("otp");
       if(!login)return send(req,res,401,loginPage("Введите логин и пароль"));
       if(login!=="admin"){
         const member=store.memberByLogin(login);
         // Unknown/disabled users take the same password hashing path as valid ones.
         const candidate=member&&member.enabled?makeAuth(member.password_hash,sessionKey):auth;
         const matches=await candidate.passwordMatches(password);
-        if(!member||!member.enabled||!matches)return send(req,res,401,loginPage("Неверный логин или пароль"));
+        if(!member||!member.enabled||!matches){if(member)team.security({id:member.id},"login_failed");return send(req,res,401,loginPage("Неверный логин, пароль или код 2FA"));}
+        if(!totp.check(member.id,code)){team.security({id:member.id},"login_failed");return send(req,res,401,loginPage("Неверный логин, пароль или код 2FA"));}
         const cookie=store.session(member.id,member.password_hash);
         if(!cookie)return send(req,res,401,loginPage("Доступ изменился"));
         store.logout(req.headers.cookie);team.security({id:member.id},"login");
         return redirect(req,res,"/",{"Set-Cookie":[clearCookie,cookie]});
       }
-      if (!(await auth.passwordMatches(password))) return send(req,res,401,loginPage("Неверный логин или пароль"));
+      if (!(await auth.passwordMatches(password))||!totp.check("admin",code)){team.security({id:"admin"},"login_failed");return send(req,res,401,loginPage("Неверный логин, пароль или код 2FA"));}
       store.logout(req.headers.cookie);team.security({id:"admin"},"login");
       return redirect(req,res,"/",{"Set-Cookie":[auth.cookie(),clearMemberCookie]});
     } finally { inFlight--; }
@@ -420,6 +446,15 @@ async function selfTest() {
     r=await request("/api/workspace?scope=shared","POST",memberHeaders,JSON.stringify({revision:2,state}));assert.equal(r.status,403);
     r=await request("/api/members/edit","POST",jsonHeaders,JSON.stringify({id:member.id,enabled:false}));assert.equal(r.status,200);
     r=await request("/api/me","GET",{Cookie:memberCookie});assert.equal(r.status,401);
+    const managerForm={...form,"X-Forwarded-For":"test-2fa"};
+    r=await request("/api/auth/login","POST",managerForm,"username=manager&password="+encodeURIComponent(pass));assert.equal(r.status,303);
+    const mc=r.headers["set-cookie"][1].split(";")[0],mh={...jsonHeaders,Cookie:mc};
+    r=await request("/api/profile/2fa","POST",mh,JSON.stringify({action:"begin",current:pass}));assert.equal(r.status,200);const secret=JSON.parse(r.body).secret;
+    r=await request("/api/profile/2fa","POST",mh,JSON.stringify({action:"confirm",code:totpCode(decode32(secret),Math.floor(Date.now()/30000))}));assert.equal(r.status,200);const recovery=JSON.parse(r.body).codes[0];
+    r=await request("/api/me","GET",{Cookie:mc});assert.equal(r.status,401);
+    r=await request("/api/auth/login","POST",managerForm,"username=manager&password="+encodeURIComponent(pass));assert.equal(r.status,401);
+    r=await request("/api/auth/login","POST",managerForm,"username=manager&password="+encodeURIComponent(pass)+"&otp="+encodeURIComponent(recovery));assert.equal(r.status,303);
+    r=await request("/api/auth/login","POST",managerForm,"username=manager&password="+encodeURIComponent(pass)+"&otp="+encodeURIComponent(recovery));assert.equal(r.status,401);
     r = await request("/api/auth/logout","POST",{Origin:"https://"+host,Cookie:set.split(";")[0]});assert.equal(r.status,303);assert(r.headers["set-cookie"][0].includes("Max-Age=0"));
     r = await request("/");assert.equal(r.status,303);
     for(let i=0;i<6;i++)assert.equal((await request("/api/auth/login","POST",form,"username=admin&password=wrong")).status,401);
@@ -431,6 +466,14 @@ async function selfTest() {
 
 async function main() {
   if (process.argv[2] === "--self-test") return selfTest();
+  if(process.argv[2]==="--reset-2fa"){
+    if(process.getuid?.()!==0)throw Error("Run only as VPS root with TasksViewer stopped");
+    const login=normalizeLogin(process.argv[3]),filename=process.argv[4];
+    if(!login||!filename||!fs.existsSync(filename))throw Error("Use --reset-2fa LOGIN EXISTING_DATABASE_PATH");
+    const store=openStore(filename);
+    try{const id=login==="admin"?"admin":store.memberByLogin(login)?.id;if(!id)throw Error("Account not found");resetTotp(store.db,id);teamStore(store).security({id:"vps-root"},"2fa_reset",id);console.log("2FA reset; previous sessions revoked.");}finally{store.close()}
+    return;
+  }
   if (process.argv[2] === "--init-password") {
     const chunks = [];
     let size = 0;
