@@ -14,13 +14,15 @@ ENV=/etc/tasksviewer.env
 NODE="$(command -v node || true)"
 [[ "$NODE" == /usr/bin/node || "$NODE" == /usr/local/bin/node ]] || { echo "System-wide Node.js required"; exit 1; }
 "$NODE" -e 'require("node:sqlite")' || { echo "Node.js 22.13+ with node:sqlite is required; do not upgrade shared Node automatically"; exit 1; }
-for file in server.cjs workspace.cjs team.cjs index.html; do [[ -f "$APP/$file" ]]; done
+for file in server.cjs workspace.cjs team.cjs totp.cjs index.html; do [[ -f "$APP/$file" ]]; done
 "$NODE" --check "$APP/server.cjs"
 "$NODE" --check "$APP/workspace.cjs"
 "$NODE" --check "$APP/team.cjs"
+"$NODE" --check "$APP/totp.cjs"
 "$NODE" "$APP/server.cjs" --self-test
 "$NODE" "$APP/test/sync-ui.cjs"
 "$NODE" "$APP/test/team.cjs"
+"$NODE" "$APP/test/totp.cjs"
 bash -n "$APP/deploy/migrate-auth-vps.sh"
 bash -n "$APP/deploy/backup-vps.sh"
 if [[ ! -e "$UNIT" ]]; then
@@ -31,7 +33,7 @@ fi
 systemctl is-active --quiet tasksviewer.service || { echo "TasksViewer is not active; inspect its journal before upgrading"; exit 1; }
 grep -Fq "WorkingDirectory=$RUNTIME" "$UNIT" || { echo "Unexpected runtime directory"; exit 1; }
 BACKUP="$(mktemp -d /root/tasksviewer-upgrade.XXXXXX)"
-for file in server.cjs workspace.cjs team.cjs index.html; do
+for file in server.cjs workspace.cjs team.cjs totp.cjs index.html; do
     if [[ -f "$RUNTIME/$file" ]]; then cp -a "$RUNTIME/$file" "$BACKUP/$file"; fi
 done
 if [[ -f "$DROP" ]]; then cp -a "$DROP" "$BACKUP/50-sqlite.conf"; fi
@@ -47,7 +49,7 @@ rollback(){
         set +e
         echo "Upgrade failed at $stage (exit $rc)" >&2
         journalctl -u tasksviewer.service -n 25 --no-pager >&2 || true
-        for file in server.cjs workspace.cjs team.cjs index.html; do
+        for file in server.cjs workspace.cjs team.cjs totp.cjs index.html; do
             if [[ -f "$BACKUP/$file" ]]; then cp -a "$BACKUP/$file" "$RUNTIME/$file"; else rm -f "$RUNTIME/$file"; fi
         done
         if [[ -f "$BACKUP/50-sqlite.conf" ]]; then cp -a "$BACKUP/50-sqlite.conf" "$DROP"; else rm -f "$DROP"; fi
@@ -57,7 +59,7 @@ rollback(){
     fi
 }
 trap rollback EXIT
-for file in server.cjs workspace.cjs team.cjs index.html; do install -o root -g root -m 0644 "$APP/$file" "$RUNTIME/$file"; done
+for file in server.cjs workspace.cjs team.cjs totp.cjs index.html; do install -o root -g root -m 0644 "$APP/$file" "$RUNTIME/$file"; done
 install -d -o root -g root -m 0755 "$DROP_DIR"
 cat > "$DROP" <<'EOF'
 [Service]
