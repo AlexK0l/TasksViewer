@@ -539,6 +539,200 @@ $("legacy-import").onclick=()=>{
     try{appendImported(legacyState)}catch(e){notify(e.message)}
   }
 };
+let viewToken=0,calendarMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1),viewMode="";
+const viewLabels={home:"Главная",my:"Мои задачи",calendar:"Календарь",inbox:"Уведомления",analytics:"Аналитика",archive:"Архив и корзина",history:"История",templates:"Шаблоны",settings:"Настройки",security:"Журнал безопасности"};
+function renderViews(){
+  const root=$("views");root.replaceChildren();
+  if(!teamEnabled)return;
+  for(const [mode,label] of Object.entries(viewLabels)){
+    if(mode==="security"&&me?.role!=="admin")continue;
+    root.append(button(label,"ghost",()=>void openView(mode)));
+  }
+}
+function beginView(title){
+  const token=++viewToken,dialog=$("overview-dialog");
+  $("overview-title").textContent=title;$("overview-content").replaceChildren(el("p","muted","Загрузка…"));
+  if(!dialog.open)dialog.showModal();
+  return token;
+}
+function closeView(){viewToken++;$("overview-dialog").close()}
+$("overview-close").onclick=closeView;
+$("overview-dialog").addEventListener("close",()=>{viewToken++;viewMode=""});
+function viewError(token,e){if(token===viewToken)$("overview-content").replaceChildren(el("p","overdue-text",e.message||"Не удалось загрузить данные"))}
+function actorQuery(url){return url+(url.includes("?")?"&":"?")+"actor="+encodeURIComponent(me.id)}
+async function jumpTask(task){
+  if(dirty()||draft||sending){notify("Сначала сохраните изменения и закройте карточку");return}
+  closeView();
+  if(task.scope!==scope)await loadScope(task.scope);
+  if(task.scope!==scope||!loaded)return;
+  const b=state.boards.find(x=>x.id===task.boardId);
+  if(!b){notify("Доска больше недоступна");return}
+  state.active=b.id;resetFilters();render();
+  if(task.id){const found=findCard(task.id,b);if(found)openTask(found.col.id,task.id);else notify("Карточка больше недоступна")}
+}
+function related(t){return t.assigneeId===me.id||t.collaborators.includes(me.id)||t.watchers.includes(me.id)}
+function overdue(t){return !t.done&&!t.archived&&!!t.due&&t.due<today()}
+function taskStatus(t){return t.archived?"Архив":t.done?"Выполнена":overdue(t)?"Просрочена":t.column}
+function taskTable(tasks){
+  const wrap=el("div","table-wrap"),table=el("table","view-table"),head=el("thead"),tr=el("tr");
+  for(const title of ["Задача / доска","Ответственный","Срок","Статус"])tr.append(el("th","",title));
+  head.append(tr);table.append(head);
+  const tbody=el("tbody");
+  for(const t of [...tasks].sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999")||a.title.localeCompare(b.title)).slice(0,1000)){
+    const row=el("tr"),title=el("td"),link=button(t.title,"ghost",()=>void jumpTask(t));title.append(link,el("div","muted",t.board+" · "+(t.scope==="personal"?"Личная":"Общая")));
+    row.append(title,el("td","",personName(t.assigneeId)||t.assignee||"—"),el("td",overdue(t)?"overdue-text":"",t.due?dateText(t.due):"—"),el("td","",taskStatus(t)));tbody.append(row)
+  }
+  table.append(tbody);wrap.append(table);
+  if(!tasks.length)wrap.append(el("p","muted","Нет задач"));
+  if(tasks.length>1000)wrap.append(el("p","muted","Показаны первые 1000 задач; полный отчёт можно экспортировать"));
+  return wrap;
+}
+function metrics(tasks){
+  const active=tasks.filter(t=>!t.archived),grid=el("div","view-grid");
+  const values=[["Всего",active.length],["В работе",active.filter(t=>!t.done).length],["Просрочено",active.filter(overdue).length],["Выполнено",active.filter(t=>t.done).length],["План, ч",(active.reduce((a,t)=>a+t.estimate,0)/60).toFixed(1)],["Факт, ч",(active.reduce((a,t)=>a+t.spent,0)/60).toFixed(1)]];
+  for(const [name,value] of values){const card=el("div","metric");card.append(el("span","muted",name),el("strong",name==="Просрочено"&&value?"overdue-text":"",String(value)));grid.append(card)}
+  return grid;
+}
+function csvCell(value){let text=String(value??"");if(/^[\s]*[=+\-@\t\r]/.test(text))text="'"+text;return '"'+text.replaceAll('"','""')+'"'}
+function downloadReport(tasks){
+  const rows=[["Доска","Пространство","Подразделение","Задача","Ответственный","Начало","Срок","Статус","Приоритет","План (мин)","Факт (мин)"],...tasks.map(t=>[t.board,t.scope==="personal"?"Личная":"Общая",t.department,t.title,personName(t.assigneeId)||t.assignee,t.start,t.due,taskStatus(t),priorityNames[t.priority]||t.priority,t.estimate,t.spent])];
+  const url=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(csvCell).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
+  const link=el("a");link.href=url;link.download="tasksviewer-report-"+today()+".csv";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function showAnalytics(root,data,home=false){
+  const actions=el("div","view-actions"),filter=el("select"),body=el("div");
+  const opt=el("option","","Все подразделения");opt.value="";filter.append(opt);
+  for(const dep of [...new Set(data.tasks.map(t=>t.department).filter(Boolean))].sort()){const o=el("option","",dep);o.value=dep;filter.append(o)}
+  const get=()=>data.tasks.filter(t=>!t.archived&&(!filter.value||t.department===filter.value));
+  actions.append(filter,button("Экспорт CSV","ghost",()=>downloadReport(get())));root.append(actions,body);
+  const redraw=()=>{
+    const tasks=get();body.replaceChildren(metrics(tasks));
+    const workloads=new Map();
+    for(const t of tasks.filter(t=>!t.done)){const name=personName(t.assigneeId)||t.assignee||"Не назначен";workloads.set(name,(workloads.get(name)||0)+1)}
+    const list=el("div","view-section");list.append(el("h3","","Загрузка сотрудников"));
+    const max=Math.max(1,...workloads.values());
+    for(const [name,n] of [...workloads].sort((a,b)=>b[1]-a[1])){const card=el("div","view-card"),line=el("div","detail-row");line.append(el("span","grow",name),el("strong","",String(n)));const track=el("div","bar-track"),fill=el("div","bar-fill");fill.style.width=(100*n/max)+"%";track.append(fill);card.append(line,track);list.append(card)}
+    if(!workloads.size)list.append(el("p","muted","Нет незавершённых задач"));
+    body.append(list);
+    const section=el("section","view-section");section.append(el("h3","",home?"Ближайшие и просроченные задачи":"Задачи"),taskTable(home?tasks.filter(t=>!t.done&&t.due).sort((a,b)=>a.due.localeCompare(b.due)).slice(0,20):tasks));body.append(section)
+  };
+  filter.onchange=redraw;redraw()
+}
+function drawCalendar(root,data){
+  root.replaceChildren();
+  const year=calendarMonth.getFullYear(),month=calendarMonth.getMonth(),actions=el("div","view-actions");
+  actions.append(button("←","ghost",()=>{calendarMonth=new Date(year,month-1,1);drawCalendar(root,data)}),el("strong","",calendarMonth.toLocaleString("ru-RU",{month:"long",year:"numeric"})),button("→","ghost",()=>{calendarMonth=new Date(year,month+1,1);drawCalendar(root,data)}),button("Сегодня","ghost",()=>{calendarMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);drawCalendar(root,data)}));root.append(actions);
+  const grid=el("div","calendar-grid");
+  for(const day of ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"])grid.append(el("div","calendar-head",day));
+  const offset=(new Date(year,month,1).getDay()+6)%7,days=new Date(year,month+1,0).getDate();
+  for(let i=0;i<Math.ceil((offset+days)/7)*7;i++){
+    const day=i-offset+1,cell=el("div","calendar-cell");
+    if(day>=1&&day<=days){
+      const key=String(year).padStart(4,"0")+"-"+String(month+1).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+      if(key===today())cell.className+=" today";
+      cell.append(el("strong","",String(day)));
+      const tasks=data.tasks.filter(t=>!t.archived&&(t.due===key||t.start===key));
+      for(const t of tasks.slice(0,12))cell.append(button((t.done?"✓ ":t.due===key?"◷ ":"▶ ")+t.title,overdue(t)?"overdue-text":"ghost",()=>void jumpTask(t)));
+      if(tasks.length>12)cell.append(el("span","muted","+"+(tasks.length-12)));
+    }
+    grid.append(cell);
+  }
+  root.append(grid,el("p","note","◷ Срок · ▶ Начало · ✓ Выполнена"));
+}
+function showInbox(root,data,notices){
+  const actions=el("div","view-actions");actions.append(button("Отметить всё прочитанным","ghost",async()=>{try{await api(actorQuery("/api/inbox"),{actor:me.id,id:null});await openView("inbox")}catch(e){notify(e.message)}}));root.append(actions);
+  const section=el("section","view-section");section.append(el("h3","","Уведомления"));
+  for(const n of notices){
+    const row=el("div","view-card"),line=el("div","detail-row"),text=el("div","grow");text.append(el("strong","",(n.seen?"":"● ")+n.message),el("div","muted",stamp(n.created)));
+    const task=data.tasks.find(t=>t.scope===n.scope&&t.boardId===n.board&&t.id===n.card);
+    line.append(text);
+    if(task)line.append(button("Открыть","ghost",async()=>{try{await api(actorQuery("/api/inbox"),{actor:me.id,id:n.id});await jumpTask(task)}catch(e){notify(e.message)}}));
+    if(!n.seen)line.append(button("Прочитано","ghost",async()=>{try{await api(actorQuery("/api/inbox"),{actor:me.id,id:n.id});await openView("inbox")}catch(e){notify(e.message)}}));
+    row.append(line);section.append(row)
+  }
+  if(!notices.length)section.append(el("p","muted","Уведомлений пока нет"));
+  root.append(section);
+  const limit=new Date();limit.setDate(limit.getDate()+3);const key=limit.getFullYear()+"-"+String(limit.getMonth()+1).padStart(2,"0")+"-"+String(limit.getDate()).padStart(2,"0");
+  const reminders=el("section","view-section");reminders.append(el("h3","","Напоминания о сроках"),taskTable(data.tasks.filter(t=>!t.archived&&!t.done&&t.due&&t.due<=key&&related(t))));root.append(reminders);
+}
+function showArchive(root,data){
+  const boards=data.boards.filter(b=>b.archived);root.append(el("h3","","Архивные доски"));
+  if(!boards.length)root.append(el("p","muted","Архивных досок нет"));
+  for(const b of boards)root.append(button(b.title+" · "+(b.scope==="personal"?"Личная":"Общая"),"ghost",()=>void jumpTask({scope:b.scope,boardId:b.id})));
+  root.append(el("h3","","Архивные карточки"),taskTable(data.tasks.filter(t=>t.archived)),el("p","note","Откройте доску или карточку для восстановления или окончательного удаления."));
+}
+function showHistory(root,events,security=false){
+  if(!events.length){root.append(el("p","muted","Записей пока нет"));return}
+  for(const event of events.slice(0,500)){
+    const row=el("div","view-card");
+    row.append(el("strong","",security?event.action:event.action+": "+event.title),el("p","muted",stamp(event.created)+" · "+(security?personName(event.actor)||event.actor||"—":event.actor_name)+(security&&event.target?" · "+(personName(event.target)||event.target):"")));
+    root.append(row)
+  }
+}
+function createTemplate(title,columns){
+  if(!workspaceWritable()){notify("Нет прав на создание доски");return}
+  if(state.boards.length>=100){notify("Достигнут предел досок");return}
+  const name=namePrompt("Название новой доски",title);if(!name)return;
+  const b={id:uid(),title:name,department:"",archived:false,columns:columns.map((col,i)=>({id:uid(),title:typeof col==="string"?col:col.title,done:typeof col==="string"?i===columns.length-1:!!col.done,cards:[]}))};
+  if(teamEnabled)permissions[b.id]="editor";
+  state.boards.push(b);state.active=b.id;closeView();resetFilters();changed("Доска создана по шаблону")
+}
+function showTemplates(root){
+  const templates=[["Проект",["К выполнению","В работе","На проверке","Готово"]],["Продажи",["Новые заявки","Переговоры","Предложение","Сделка закрыта"]],["Поддержка",["Входящие","В работе","Ожидание","Решено"]],["Редакционный план",["Идеи","Подготовка","Согласование","Опубликовано"]]];
+  root.append(el("p","note","Создание пустой доски в текущем пространстве."));
+  for(const [name,columns] of templates){const row=el("div","view-card"),line=el("div","detail-row");line.append(el("strong","grow",name),button("Создать","primary",()=>createTemplate(name,columns)));row.append(line,el("p","muted",columns.join(" → ")));root.append(row)}
+  if(board())root.append(button("Скопировать структуру текущей доски","ghost",()=>createTemplate(board().title+" — копия",board().columns)))
+}
+function showSettings(root){
+  root.append(el("p","","Пользователь: "+me.name+" · "+me.login),el("p","muted","Тема изменяется кнопкой в верхней панели."));
+  if(me.id==="admin"){root.append(el("p","note","Пароль основной учётной записи изменяется администратором VPS. Здесь он не отображается."));return}
+  const form=el("form","form-grid"),old=el("input"),next=el("input"),repeat=el("input"),submit=el("button","primary","Сменить пароль");
+  for(const input of [old,next,repeat]){input.type="password";input.required=true;input.minLength=8;input.maxLength=128}
+  old.autocomplete="current-password";next.autocomplete=repeat.autocomplete="new-password";submit.type="submit";
+  for(const [label,input] of [["Текущий пароль",old],["Новый пароль",next],["Повторите пароль",repeat]]){const l=el("label","full",label);l.append(input);form.append(l)}
+  form.append(submit);form.onsubmit=async e=>{e.preventDefault();if(next.value!==repeat.value){notify("Пароли не совпадают");return}if(!confirm("Сменить пароль и завершить все сеансы?"))return;submit.disabled=true;try{await api(actorQuery("/api/profile/password"),{actor:me.id,current:old.value,password:next.value});location.assign("/login")}catch(e){notify(e.message)}finally{old.value=next.value=repeat.value="";submit.disabled=false}};
+  root.append(form);
+}
+async function openView(mode){
+  if(!teamEnabled||!me||dirty()||draft||sending){notify("Сначала дождитесь сохранения изменений");return}
+  viewMode=mode;const token=beginView(viewLabels[mode]||"Рабочее пространство"),root=$("overview-content");
+  try{
+    if(mode==="templates"||mode==="settings"){root.replaceChildren();if(mode==="templates")showTemplates(root);else showSettings(root);return}
+    if(mode==="history"||mode==="security"){
+      const result=mode==="security"?[await api(actorQuery("/api/security"))]:await Promise.all(["shared","personal"].map(s=>api(actorQuery("/api/history?scope="+s))));
+      if(token!==viewToken)return;root.replaceChildren();showHistory(root,result.flatMap(r=>r.events).sort((a,b)=>b.created.localeCompare(a.created)),mode==="security");return;
+    }
+    const data=await api(actorQuery("/api/overview"));
+    if(token!==viewToken)return;
+    if(Array.isArray(data.directory))directory=data.directory;
+    root.replaceChildren();
+    if(mode==="home"||mode==="analytics")showAnalytics(root,data,mode==="home");
+    else if(mode==="my"){root.append(el("p","note","Назначенные вам задачи, соисполнение и наблюдение."),taskTable(data.tasks.filter(t=>!t.archived&&related(t))))}
+    else if(mode==="calendar")drawCalendar(root,data);
+    else if(mode==="archive")showArchive(root,data);
+    else if(mode==="inbox"){const result=await api(actorQuery("/api/inbox"));if(token===viewToken)showInbox(root,data,result.notices)}
+  }catch(e){viewError(token,e)}
+}
+async function openAccess(id){
+  if(!teamEnabled||me?.role!=="admin"||scope!=="shared"||dirty()||draft||sending){notify("Дождитесь сохранения изменений");return}
+  const token=beginView("Доступ к доске"),root=$("overview-content");
+  const url=actorQuery("/api/access?board="+encodeURIComponent(id));
+  try{
+    const acl=await api(url);if(token!==viewToken)return;
+    root.replaceChildren(el("p","note","Администраторы видят все общие доски. Для остальных действуют права аккаунта и выбранные здесь ограничения."));
+    const mode=el("select");for(const [v,t] of [["all","Все сотрудники"],["restricted","Только выбранные сотрудники"]]){const o=el("option","",t);o.value=v;mode.append(o)}mode.value=acl.restricted?"restricted":"all";root.append(mode);
+    const list=el("div","view-section"),rules=[];
+    for(const p of directory.filter(p=>p.id!=="admin")){
+      const row=el("div","access-row"),select=el("select");row.append(el("span","",p.name+(p.enabled?"":" (отключён)")));
+      for(const [v,t] of [["","Нет доступа"],["viewer","Просмотр"],["editor","Редактирование"]]){const o=el("option","",t);o.value=v;select.append(o)}
+      select.value=acl.rules.find(r=>r.id===p.id)?.role||"";rules.push({id:p.id,select});row.append(select);list.append(row);
+    }
+    mode.onchange=()=>{list.hidden=mode.value!=="restricted"};mode.onchange();
+    const saveButton=button("Сохранить права","primary",async()=>{if(!confirm("Применить новые права доступа?"))return;saveButton.disabled=true;try{await api(url,{actor:me.id,revision:acl.revision,restricted:mode.value==="restricted",rules:rules.filter(r=>r.select.value).map(r=>({id:r.id,role:r.select.value}))});closeView();await tick();notify("Права обновлены")}catch(e){notify(e.message)}finally{saveButton.disabled=false}});
+    root.append(list,saveButton)
+  }catch(e){viewError(token,e)}
+}
+
 $("space-scope").onchange=()=>void loadScope($("space-scope").value);
 $("members-link").onclick=()=>{if(!dirty()&&!draft)location.assign("/members");else notify("Сначала сохраните изменения")};
 $("sync-retry").onclick=()=>{if(!loaded)void boot();else if(dirty())void flush();else void tick()};
@@ -552,6 +746,8 @@ if(REMOTE){
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)void tick()});
   document.addEventListener("submit",e=>{if(e.target.getAttribute("action")==="/api/auth/logout"&&(dirty()||draft)&&!confirm("Есть несохранённые изменения. Выйти?"))e.preventDefault()});
   render();void boot();setInterval(()=>void tick(),5000);
+  if(typeof EventSource==="function"){const stream=new EventSource("/api/events");stream.addEventListener("change",()=>void tick());}
+  if(typeof navigator!=="undefined"&&"serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 }else{if(!storageBlocked)save();render();}
 
 </script>
