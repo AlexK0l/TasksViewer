@@ -18,10 +18,16 @@ function validateState(s) {
   const str=(v,max=10000)=>{if(typeof v!=="string"||v.length>max)throw Error("Некорректное текстовое поле");return v};
   const arr=(v,max)=>{if(!Array.isArray(v)||v.length>max)throw Error("Некорректный список");return v};
   const required=(v,max)=>{const a=str(v,max).trim();if(!a)throw Error("Пустое название");return a};
-  const boards=s.boards.map(b=>({id:id(b.id),title:required(b.title,120),columns:arr(b.columns,100).map(c=>({id:id(c.id),title:required(c.title,120),cards:arr(c.cards,2000).map(t=>{
+  const opt=(v,max=10000)=>v===undefined?"":str(v,max);
+  const flag=v=>{if(v===undefined)return false;if(typeof v!=="boolean")throw Error("Некорректный признак");return v};
+  const refs=v=>v===undefined?[]:[...new Set(arr(v,100).map(x=>required(x,100)))];
+  const minutes=v=>{if(v===undefined)return 0;if(!Number.isSafeInteger(v)||v<0||v>10000000)throw Error("Некорректные трудозатраты");return v};
+  const date=v=>{const d=opt(v,10);if(d&&!/^\d{4}-\d{2}-\d{2}$/.test(d))throw Error("Некорректная дата");return d};
+  const repeat=v=>{if(v===undefined)return "none";if(!["none","daily","weekly","monthly"].includes(v))throw Error("Некорректный повтор");return v};
+  const boards=s.boards.map(b=>({id:id(b.id),title:required(b.title,120),department:opt(b.department,80),archived:flag(b.archived),columns:arr(b.columns,100).map(c=>({id:id(c.id),title:required(c.title,120),done:flag(c.done),cards:arr(c.cards,2000).map(t=>{
     const due=str(t.due,10);if(due&&!/^\d{4}-\d{2}-\d{2}$/.test(due))throw Error("Некорректная дата");
     if(!["none","low","medium","high"].includes(t.priority))throw Error("Некорректный приоритет");
-    return {id:id(t.id),title:required(t.title,200),description:str(t.description),due,priority:t.priority,assignee:str(t.assignee,120),labels:arr(t.labels,12).map(l=>required(l,40)),checklist:arr(t.checklist,200).map(x=>{if(typeof x.done!=="boolean")throw Error("Некорректный пункт");return {id:id(x.id),text:required(x.text,300),done:x.done}}),comments:arr(t.comments,300).map(x=>({id:id(x.id),text:required(x.text,2000),date:str(x.date,40)}))};
+    return {id:id(t.id),title:required(t.title,200),description:str(t.description),due,priority:t.priority,assignee:str(t.assignee,120),assigneeId:opt(t.assigneeId,100),collaborators:refs(t.collaborators),watchers:refs(t.watchers),start:date(t.start),done:flag(t.done),archived:flag(t.archived),estimate:minutes(t.estimate),spent:minutes(t.spent),repeat:repeat(t.repeat),dependsOn:refs(t.dependsOn),parentId:opt(t.parentId,100),labels:arr(t.labels,12).map(l=>required(l,40)),checklist:arr(t.checklist,200).map(x=>{if(typeof x.done!=="boolean")throw Error("Некорректный пункт");return {id:id(x.id),text:required(x.text,300),done:x.done}}),comments:arr(t.comments,300).map(x=>({id:id(x.id),text:required(x.text,2000),date:str(x.date,40)}))};
   })}))}));
   return {version:1,active:boards.some(b=>b.id===s.active)?s.active:(boards[0]?.id||null),boards};
 }
@@ -247,4 +253,4 @@ if(require.main===module){
   else if(process.argv[2]==="--backup"&&process.argv[3]&&process.argv[4])backup(process.argv[3],process.argv[4]);
   else {console.error("Use --self-test or --backup SOURCE DESTINATION");process.exitCode=1;}
 }
-module.exports={openStore,workspaceScope,mayWrite,normalizeLogin,validLogin,clearMemberCookie,MAX_STATE_BYTES,selfTest};
+module.exports={openStore,workspaceScope,mayWrite,normalizeLogin,validLogin,clearMemberCookie,MAX_STATE_BYTES,validateState,selfTest};
