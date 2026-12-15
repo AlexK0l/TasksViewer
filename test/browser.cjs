@@ -26,8 +26,8 @@ async function login(username){
   await synced(page);
   return {context,page,errors}
 }
-async function synced(page){await page.waitForFunction(()=>document.querySelector("#sync-status")?.textContent==="Сохранено",{},{timeout:20000})}
-async function post(page,url,body){return page.evaluate(async({url,body})=>{const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});return {status:r.status,data:await r.json()}},{url,body})}
+async function synced(page){await page.locator("#sync-status").filter({hasText:/^Сохранено$/}).waitFor({state:"visible",timeout:20000})}
+async function post(page,url,body){const r=await page.request.post(base+url,{headers:{Origin:base,"Content-Type":"application/json"},data:body});return {status:r.status(),data:await r.json()}}
 (async()=>{
   execFileSync("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-keyout",path.join(dir,"key.pem"),"-out",path.join(dir,"cert.pem"),"-subj","/CN=localhost","-days","1"],{stdio:"ignore"});
   const temp=net.createServer(),port=await listen(temp);await new Promise(r=>temp.close(r));
@@ -75,8 +75,8 @@ async function post(page,url,body){return page.evaluate(async({url,body})=>{cons
   await editor.page.locator("#overview-close").click();
   const viewer=await login("bob");
   assert.equal(await viewer.page.locator("#boards button").count(),0);
-  const fileStatus=await viewer.page.evaluate(async file=>{const url=new URL(file,location.origin);url.searchParams.delete("actor");return (await fetch(url)).status},file);assert.equal(fileStatus,404);
-  const visible=await viewer.page.evaluate(async()=>await (await fetch("/api/overview")).json());assert.equal(visible.tasks.length,0);
+  const fileURL=new URL(file,base);fileURL.searchParams.delete("actor");const fileStatus=(await viewer.page.request.get(fileURL.toString())).status();assert.equal(fileStatus,404);
+  const visible=await (await viewer.page.request.get(base+"/api/overview")).json();assert.equal(visible.tasks.length,0);
   await p.locator(".task-title").filter({hasText:"Alice task"}).click();p.once("dialog",d=>d.accept());await p.locator("#delete-task").click();
   await p.locator(".task-title").filter({hasText:"Alice task"}).waitFor({state:"detached"});await synced(p);
   await p.getByRole("button",{name:"Архив и корзина",exact:true}).click();await p.locator("#overview-content button").filter({hasText:"Alice task"}).click();
