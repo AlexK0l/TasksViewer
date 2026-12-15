@@ -23,7 +23,7 @@ function initialize(db){
 function resetTotp(db,actor,now=Date.now()){
   initialize(db);db.exec("BEGIN IMMEDIATE");
   try{
-    db.prepare("INSERT INTO tv_totp(actor,changed) VALUES(?,?) ON CONFLICT(actor) DO UPDATE SET secret=NULL,pending=NULL,pending_until=0,last_step=-1,recovery='[]',changed=excluded.changed").run(actor,now);
+    db.prepare("INSERT INTO tv_totp(actor,changed) VALUES(?,?) ON CONFLICT(actor) DO UPDATE SET secret=NULL,pending=NULL,pending_until=0,last_step=-1,recovery='[]',changed=excluded.changed").run(actor,now+1);
     db.prepare("DELETE FROM sessions WHERE user_id=?").run(actor);db.exec("COMMIT");
   }catch(e){db.exec("ROLLBACK");throw e}
 }
@@ -63,7 +63,7 @@ function makeTotp(db,key,clock=Date.now){
     const hashes=codes.map(x=>hashRecovery(actor,normalize(x)));
     db.exec("BEGIN IMMEDIATE");
     try{
-      db.prepare("UPDATE tv_totp SET secret=pending,pending=NULL,pending_until=0,last_step=?,recovery=?,changed=? WHERE actor=?").run(step,JSON.stringify(hashes),clock(),actor);
+      db.prepare("UPDATE tv_totp SET secret=pending,pending=NULL,pending_until=0,last_step=?,recovery=?,changed=? WHERE actor=?").run(step,JSON.stringify(hashes),clock()+1,actor);
       db.prepare("DELETE FROM sessions WHERE user_id=?").run(actor);db.exec("COMMIT");
     }catch(e){db.exec("ROLLBACK");throw e}
     return {codes};
