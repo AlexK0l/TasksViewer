@@ -144,13 +144,30 @@ function teamStore(store){
         // accounts and legacy text assignments remain readable.
         const people=new Set(directory().map(x=>x.id));
         for(const [oldBoard,newBoard] of changed){
-          const oldCards=cardIndex(oldBoard);
-          for(const {card} of cardIndex(newBoard).values()){
-            const previous=oldCards.get(card.id)?.card;
+          const oldCards=cardIndex(oldBoard),newCards=cardIndex(newBoard),visited=new Set(),visiting=new Set();
+          function visit(id){
+            if(visited.has(id)||!newCards.has(id))return;
+            if(visiting.has(id))failure("Циклическая зависимость задач");
+            visiting.add(id);
+            const card=newCards.get(id).card;
+            for(const ref of [...card.dependsOn,card.parentId].filter(Boolean)){
+              if(!newCards.has(ref))failure("Связанная задача не найдена на доске");
+              visit(ref);
+            }
+            visiting.delete(id);visited.add(id);
+          }
+          for(const id of newCards.keys())visit(id);
+          for(const {card,column} of newCards.values()){
+            const previousEntry=oldCards.get(card.id),previous=previousEntry?.card;
+            if(card.start&&card.due&&card.start>card.due)failure("Дата начала позже срока");
+            if((card.done||column.done)&&!(previousEntry&&(previous.done||previousEntry.column.done))){
+              for(const ref of card.dependsOn){const dep=newCards.get(ref);if(dep&&!dep.card.done&&!dep.column.done)failure("Сначала выполните зависимость: "+dep.card.title);}
+            }
             for(const ref of [card.assigneeId,...card.collaborators,...card.watchers])if(ref&&!people.has(ref)&&![previous?.assigneeId,...(previous?.collaborators||[]),...(previous?.watchers||[])].includes(ref))failure("Неизвестный сотрудник");
             // Comments are immutable once saved, except for removal with the card.
             const oldComments=byId(previous?.comments||[]);
             for(const x of card.comments)if(oldComments.has(x.id)&&!eq(oldComments.get(x.id),x))failure("Сохранённые комментарии нельзя изменять");
+            for(const id of oldComments.keys())if(!card.comments.some(x=>x.id===id))failure("Сохранённые комментарии нельзя удалять отдельно от задачи");
           }
         }
         db.prepare("INSERT INTO workspaces(scope,revision,state,updated_at) VALUES(?,?,?,?) ON CONFLICT(scope) DO UPDATE SET revision=excluded.revision,state=excluded.state,updated_at=excluded.updated_at").run(scope,current.revision+1,text,now());
