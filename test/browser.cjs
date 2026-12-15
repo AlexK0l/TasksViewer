@@ -1,0 +1,92 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),os=require("node:os"),path=require("node:path"),http=require("node:http"),https=require("node:https"),net=require("node:net"),crypto=require("node:crypto");
+const {spawn,execFileSync}=require("node:child_process");
+const {chromium}=require("playwright");
+const root=path.join(__dirname,".."),dir=fs.mkdtempSync(path.join(os.tmpdir(),"tasksviewer-browser-"));
+const password="Browser-test-password-2026",host="tasksviewer.test";
+let backend,proxy,browser,base;
+const sockets=new Set(),logs=[];
+function listen(server){return new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",()=>resolve(server.address().port))})}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function waitReady(port){
+  for(let i=0;i<60;i++){
+    try{const response=await fetch("http://127.0.0.1:"+port+"/api/me",{headers:{Host:host}});if(response.status===401)return}catch{}
+    if(backend.exitCode!==null)throw Error("Server failed: "+logs.join(""));
+    await sleep(200)
+  }
+  throw Error("Server did not start: "+logs.join(""))
+}
+async function login(username){
+  const context=await browser.newContext({ignoreHTTPSErrors:true,serviceWorkers:"block"}),page=await context.newPage(),errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.goto(base+"/login");
+  await page.locator("#username").fill(username);await page.locator("#password").fill(password);
+  await page.getByRole("button",{name:"Войти",exact:true}).click();
+  await page.waitForURL(base+"/");
+  await synced(page);
+  return {context,page,errors}
+}
+async function synced(page){await page.waitForFunction(()=>document.querySelector("#sync-status")?.textContent==="Сохранено",{},{timeout:20000})}
+async function post(page,url,body){return page.evaluate(async({url,body})=>{const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});return {status:r.status,data:await r.json()}},{url,body})}
+(async()=>{
+  execFileSync("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-keyout",path.join(dir,"key.pem"),"-out",path.join(dir,"cert.pem"),"-subj","/CN=localhost","-days","1"],{stdio:"ignore"});
+  const temp=net.createServer(),port=await listen(temp);await new Promise(r=>temp.close(r));
+  const salt=crypto.randomBytes(16),hash="scrypt:"+salt.toString("hex")+":"+crypto.scryptSync(password,salt,64).toString("hex");
+  backend=spawn(process.execPath,[path.join(root,"server.cjs")],{env:{...process.env,TASKSVIEWER_HOST:host,TASKSVIEWER_PORT:String(port),TASKSVIEWER_DB_PATH:path.join(dir,"db.sqlite"),TASKSVIEWER_PASSWORD_HASH:hash,TASKSVIEWER_SESSION_KEY:crypto.randomBytes(32).toString("hex")},stdio:["ignore","pipe","pipe"]});
+  backend.stdout.on("data",x=>logs.push(x.toString()));backend.stderr.on("data",x=>logs.push(x.toString()));
+  await waitReady(port);
+  proxy=https.createServer({key:fs.readFileSync(path.join(dir,"key.pem")),cert:fs.readFileSync(path.join(dir,"cert.pem"))},(req,res)=>{
+    const headers={...req.headers,host};
+    if(headers.origin===base)headers.origin="https://"+host;
+    const upstream=http.request({hostname:"127.0.0.1",port,path:req.url,method:req.method,headers},r=>{res.writeHead(r.statusCode,r.headers);r.pipe(res);res.on("close",()=>r.destroy())});
+    upstream.on("error",()=>{if(!res.headersSent)res.writeHead(502);res.end()});req.pipe(upstream);res.on("close",()=>upstream.destroy())
+  });
+  proxy.on("connection",s=>{sockets.add(s);s.on("close",()=>sockets.delete(s))});
+  base="https://127.0.0.1:"+await listen(proxy);
+  browser=await chromium.launch({headless:true});
+  const admin=await login("admin"),p=admin.page;
+  const alice=await post(p,"/api/members",{login:"alice",name:"Alice",role:"editor",password});assert.equal(alice.status,201);
+  const bob=await post(p,"/api/members",{login:"bob",name:"Bob",role:"viewer",password});assert.equal(bob.status,201);
+  await p.reload();await synced(p);
+  p.once("dialog",d=>d.accept("Closed board"));
+  await p.locator("#new-board").click();await p.locator("#board-header h1").filter({hasText:"Closed board"}).waitFor();await synced(p);
+  await p.locator(".add-card").first().click();await p.locator("#task-title").fill("Alice task");await p.locator("#task-person").selectOption(alice.data.member.id);await p.locator("#task-due").fill(new Date().toISOString().slice(0,10));
+  await p.locator("#comment-input").fill("Initial comment");await p.locator("#add-comment").click();await p.locator("#task-form button[type=submit]").click();
+  await p.locator(".task-title").filter({hasText:"Alice task"}).waitFor();await synced(p);
+  await p.locator(".task-title").filter({hasText:"Alice task"}).click();
+  await p.locator("#task-creator").filter({hasText:"Администратор"}).waitFor();
+  await p.locator("#file-upload").setInputFiles({name:"report.txt",mimeType:"text/plain",buffer:Buffer.from("Test attachment")});
+  await p.locator("#upload-file").click();await p.locator("#task-files a").filter({hasText:"report.txt"}).waitFor();
+  const file=await p.locator("#task-files a").getAttribute("href");
+  await p.locator("#close-dialog").click();
+  await p.getByRole("button",{name:"Доступ",exact:true}).click();
+  await p.locator("#overview-content > select").selectOption("restricted");
+  await p.locator("#overview-content .access-row").filter({hasText:"Alice"}).locator("select").selectOption("editor");
+  p.once("dialog",d=>d.accept());
+  await p.getByRole("button",{name:"Сохранить права",exact:true}).click();
+  await p.locator("#overview-dialog").waitFor({state:"hidden"});await synced(p);
+  const editor=await login("alice");
+  await editor.page.locator("#boards button").filter({hasText:"Closed board"}).waitFor();
+  await editor.page.getByRole("button",{name:"Мои задачи",exact:true}).click();
+  await editor.page.locator("#overview-content button").filter({hasText:"Alice task"}).waitFor();
+  await editor.page.locator("#overview-close").click();
+  await editor.page.getByRole("button",{name:"Календарь",exact:true}).click();
+  await editor.page.locator(".calendar-grid").waitFor();
+  await editor.page.locator("#overview-close").click();
+  const viewer=await login("bob");
+  assert.equal(await viewer.page.locator("#boards button").count(),0);
+  const fileStatus=await viewer.page.evaluate(async file=>{const url=new URL(file,location.origin);url.searchParams.delete("actor");return (await fetch(url)).status},file);assert.equal(fileStatus,404);
+  const visible=await viewer.page.evaluate(async()=>await (await fetch("/api/overview")).json());assert.equal(visible.tasks.length,0);
+  await p.locator(".task-title").filter({hasText:"Alice task"}).click();p.once("dialog",d=>d.accept());await p.locator("#delete-task").click();
+  await p.locator(".task-title").filter({hasText:"Alice task"}).waitFor({state:"detached"});await synced(p);
+  await p.getByRole("button",{name:"Архив и корзина",exact:true}).click();await p.locator("#overview-content button").filter({hasText:"Alice task"}).click();
+  await p.locator("#task-dialog").waitFor();p.once("dialog",d=>d.accept());await p.locator("#delete-task").click();await synced(p);
+  await p.locator(".task-title").filter({hasText:"Alice task"}).waitFor();
+  assert.deepEqual([...admin.errors,...editor.errors,...viewer.errors],[]);
+  console.log("Chromium: login, assignment, comments, attachment, restricted board, My Tasks, calendar and archive passed");
+})().catch(error=>{console.error(error);console.error(logs.join(""));process.exitCode=1}).finally(async()=>{
+  if(browser)await browser.close();
+  for(const socket of sockets)socket.destroy();if(proxy)await new Promise(r=>proxy.close(r));
+  if(backend&&backend.exitCode===null){backend.kill("SIGTERM");await Promise.race([new Promise(r=>backend.once("exit",r)),sleep(3000)]);if(backend.exitCode===null)backend.kill("SIGKILL")}
+  fs.rmSync(dir,{recursive:true,force:true})
+});
