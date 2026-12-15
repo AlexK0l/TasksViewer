@@ -65,12 +65,15 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 @media(max-width:900px){.topbar{gap:7px;padding:6px 10px}.local{max-width:115px}.sidebar{width:185px}.board-page{padding:12px}.column{width:248px;flex-basis:248px}.overview-page{padding:15px}.metric{border-bottom:1px solid var(--line)}}
 @media(max-width:720px){.topbar{min-height:44px;flex-wrap:wrap;position:relative;gap:6px}.logo{font-size:15px}.logo-mark{width:20px;height:20px}.topbar #space-scope{max-width:145px;font-size:12px}.local{display:none}.sync-status{font-size:11px}.topbar .spacer{min-width:0}.layout{flex-direction:column;min-height:calc(100vh - 44px)}.sidebar{position:static;width:100%;max-height:none;display:flex;flex-direction:row;align-items:center;gap:5px;padding:5px 8px;overflow-x:auto;border-right:none;border-bottom:1px solid var(--line)}.sidebar .side-heading,.side-foot{display:none}.view-nav,#boards,.view-nav .nav-group{display:flex;flex-direction:row;align-items:center;gap:2px;flex-shrink:0}.nav-item,.board-link,.new-board,#members-link{width:auto;white-space:nowrap;flex-shrink:0;font-size:12px}.board-link{max-width:200px;overflow:hidden;text-overflow:ellipsis}.nav-item.active,.board-link.active{border-left:1px solid transparent;border-bottom:2px solid var(--accent);padding-left:9px}.board-page{padding:12px 9px}.heading{flex-basis:100%}.heading h1,.overview-heading h1{font-size:19px}.board-header{gap:5px;margin-bottom:9px}.toolbar{gap:5px}.toolbar input{max-width:none}.toolbar select{max-width:145px}.column{width:260px;flex-basis:260px;max-height:65vh}.kanban{min-height:280px}.task-body{grid-template-columns:1fr;grid-template-areas:"summary" "properties" "activity";grid-template-rows:auto auto 1fr}.task-properties{border-left:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:12px;padding:12px}.task-summary{padding:12px 12px 0}.task-activity{padding:0 12px 12px}.dialog-top,.actions{padding:9px 12px}.overview-page{padding:12px 10px}.view-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.view-table td,.view-table th{padding:6px;min-width:75px}.calendar-cell{min-height:72px;padding:3px}.calendar-cell button{font-size:10px}.calendar-head{font-size:11px;padding:4px 1px}.topbar button{font-size:12px}}
 @media(max-width:370px){.form-grid{grid-template-columns:1fr}.full{grid-column:auto}.topbar{gap:4px}.topbar #space-scope{max-width:125px}}
+
+.boards-group,.management-group{display:flex;flex-direction:column;gap:1px;min-width:0}.boards-group .side-heading{padding-top:12px}.boards-group #boards{margin:0}.management-group:has(#secondary-views[hidden]):has(#members-link[hidden]){display:none}
+@media(max-width:720px){.sidebar{flex-direction:column;align-items:stretch;overflow:hidden;padding:0 6px;gap:0}.sidebar .view-nav{overflow-x:auto;min-width:0;scrollbar-width:thin;padding:4px 0}.sidebar .nav-group{flex-shrink:0}.boards-group,.management-group{flex-direction:row;align-items:center;gap:3px;border-top:1px solid var(--line);padding:3px 0}.boards-group #boards{flex:1;min-width:0;overflow-x:auto;scrollbar-width:thin}.boards-group #new-board{flex:0 0 auto}.management-group #secondary-views{flex:1;min-width:0}.management-group #members-link{flex:0 0 auto}.management-group .view-nav{padding:0}}
 </style>
 </head>
 <body>
 <header class="topbar"><div class="logo"><span class="logo-mark" aria-hidden="true"><i></i><i></i></span>TasksViewer</div><div class="spacer"></div><select id="space-scope" aria-label="Рабочее пространство" hidden><option value="shared">Общие доски</option><option value="personal">Личные доски</option></select><span id="sync-status" class="sync-status" role="status" hidden></span><span id="space-label" class="local">Локальное пространство</span><button id="theme-toggle" class="theme-toggle" type="button" aria-label="Включить тёмную тему" title="Включить тёмную тему"><svg class="theme-moon" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.9 13.35A9 9 0 0 1 10.65 3.1a9 9 0 1 0 10.25 10.25Z"/></svg><svg class="theme-sun" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button><details class="top-actions" id="top-actions"><summary>Ещё ▾</summary><div class="action-menu"><button id="export" class="ghost">Экспорт досок</button><button id="import" class="ghost workspace-write">Импорт досок</button><button id="legacy-import" class="ghost workspace-write" hidden>Перенести локальные</button><input id="import-file" type="file" accept=".json,application/json" hidden></div></details></header>
 <div id="banner" class="banner" role="alert" hidden></div><div id="sync-alert" class="banner sync-alert" hidden><span id="sync-message" role="alert"></span><button id="sync-retry" class="ghost">Повторить</button><button id="sync-export" class="ghost">Скачать свою копию</button><button id="sync-reload" class="ghost">Загрузить с сервера</button></div>
-<div id="workspace-layout" class="layout"><aside class="sidebar" aria-label="Рабочее пространство"><nav id="views" class="view-nav" aria-label="Разделы"></nav><div class="side-heading">Доски</div><nav id="boards" aria-label="Список досок"></nav><button class="new-board workspace-write" id="new-board">+ Новая доска</button><button id="members-link" class="nav-item" hidden>Сотрудники</button><div id="space-foot" class="side-foot">Данные хранятся в этом браузере. Экспортируйте резервные копии.</div></aside>
+<div id="workspace-layout" class="layout"><aside class="sidebar" aria-label="Рабочее пространство"><nav id="views" class="view-nav" aria-label="Работа"></nav><div class="boards-group"><div class="side-heading">Доски</div><nav id="boards" aria-label="Список досок"></nav><button class="new-board workspace-write" id="new-board">+ Новая доска</button></div><div class="management-group"><nav id="secondary-views" class="view-nav" aria-label="Управление и настройки"></nav><button id="members-link" class="nav-item" hidden>Сотрудники</button></div><div id="space-foot" class="side-foot">Данные хранятся в этом браузере. Экспортируйте резервные копии.</div></aside>
 <main><div id="board-page" class="board-page"><div id="board-header" class="board-header"></div><div id="toolbar" class="toolbar"><input id="search" type="search" placeholder="Поиск по задачам…" aria-label="Поиск по задачам"><select id="priority-filter" aria-label="Приоритет"><option value="">Все приоритеты</option><option value="high">Высокий</option><option value="medium">Средний</option><option value="low">Низкий</option><option value="none">Без приоритета</option></select><select id="date-filter" aria-label="Фильтр по сроку"><option value="">Все сроки</option><option value="overdue">Просрочено</option><option value="today">Сегодня</option><option value="has">Со сроком</option></select><button id="reset-filter" class="ghost">Сбросить</button></div><div class="kanban" id="kanban" aria-label="Kanban-доска"></div></div><section id="overview-dialog" class="overview-page" aria-labelledby="overview-title" hidden><div class="overview-heading"><h1 id="overview-title" tabindex="-1">Рабочее пространство</h1><button id="overview-close" type="button" class="ghost">К доске</button></div><div id="overview-content"></div></section></main></div>
 <dialog id="task-dialog" aria-labelledby="dialog-title"><div class="dialog-inner"><div class="dialog-top"><h2 id="dialog-title">Карточка задачи</h2><button id="close-dialog" type="button" class="icon" aria-label="Закрыть">✕</button></div>
 <form id="task-form"><div class="task-body"><div class="task-summary"><div class="form-grid">
@@ -518,6 +521,7 @@ $("import-file").onchange=async e=>{
   }catch(err){notify("Импорт отклонён: "+err.message)}
 };
 $("legacy-import").onclick=()=>{
+  $("top-actions").open=false;
   if(!REMOTE||!workspaceWritable()||me?.id!=="admin"||!legacyState)return;
   if(confirm("Добавить "+legacyState.boards.length+" локальных досок в "+(scope==="shared"?"общее":"личное")+" пространство? Повторный перенос создаст копии. Исходные данные останутся в браузере.")){
     try{appendImported(legacyState)}catch(e){notify(e.message)}
@@ -526,7 +530,8 @@ $("legacy-import").onclick=()=>{
 let viewToken=0,calendarMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1),viewMode="";
 const viewLabels={home:"Главная",my:"Мои задачи",calendar:"Календарь",inbox:"Уведомления",analytics:"Аналитика",archive:"Архив и корзина",history:"История",templates:"Шаблоны",settings:"Настройки",security:"Журнал безопасности"};
 function renderViews(){
-  const root=$("views");root.replaceChildren();
+  const root=$("views"),secondary=$("secondary-views");root.replaceChildren();secondary.replaceChildren();
+  root.hidden=secondary.hidden=!teamEnabled;
   if(!teamEnabled)return;
   for(const [title,modes] of [["Работа",["home","my","calendar","inbox"]],["Управление",["analytics","archive","history","templates"]],["Настройки",["settings","security"]]]){
     const group=el("div","nav-group");group.append(el("div","side-heading",title));
@@ -536,7 +541,7 @@ function renderViews(){
       if(mode===viewMode)btn.setAttribute("aria-current","page");
       group.append(btn);
     }
-    root.append(group);
+    (title==="Работа"?root:secondary).append(group);
   }
 }
 function beginView(title){
@@ -768,11 +773,13 @@ async function openAccess(id){
   }catch(e){viewError(token,e)}
 }
 
+document.addEventListener("click",event=>{const menu=$("top-actions");if(menu.open&&!menu.contains(event.target))menu.open=false});
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&$("top-actions").open){$("top-actions").open=false;$("top-actions").querySelector("summary")?.focus()}});
 $("space-scope").onchange=()=>{if(viewMode)closeView();void loadScope($("space-scope").value)};
 $("members-link").onclick=()=>{if(!dirty()&&!draft)location.assign("/members");else notify("Сначала сохраните изменения")};
 $("sync-retry").onclick=()=>{if(!loaded)void boot();else if(dirty())void flush();else void tick()};
 $("sync-export").onclick=()=>$("export").click();
-$("sync-reload").onclick=()=>{if(draft){notify("Закройте карточку");return}if(!dirty()||confirm("Несохранённые изменения будут отброшены. Вы скачали свою копию?"))void loadScope(scope,{discard:true})};
+$("sync-reload").onclick=()=>{if(draft){notify("Закройте карточку");return}if(!dirty()||confirm("Несохранённые изменения будут отброшены. Вы скачали свою копию?")){if(viewMode)closeView();void loadScope(scope,{discard:true})}};
 if(REMOTE){
   $("space-scope").hidden=false;$("sync-status").hidden=false;syncStatus("Загрузка…");
   window.addEventListener("beforeunload",e=>{if(dirty()||draft){e.preventDefault();e.returnValue=""}});
