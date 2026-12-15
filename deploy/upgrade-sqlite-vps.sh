@@ -3,6 +3,8 @@
 set -Eeuo pipefail
 umask 077
 [[ "$(id -u)" == 0 ]] || { echo "Run as root"; exit 1; }
+exec 8>/run/lock/tasksviewer-upgrade.lock
+flock -n 8 || { echo "Another TasksViewer upgrade is running"; exit 1; }
 APP=/opt/tasksviewer
 RUNTIME=/usr/local/lib/tasksviewer
 HOST=tasks.89-40-7-126.sslip.io
@@ -23,8 +25,7 @@ for file in server.cjs workspace.cjs team.cjs totp.cjs index.html; do [[ -f "$AP
 "$NODE" "$APP/test/sync-ui.cjs"
 "$NODE" "$APP/test/team.cjs"
 "$NODE" "$APP/test/totp.cjs"
-bash -n "$APP/deploy/migrate-auth-vps.sh"
-bash -n "$APP/deploy/backup-vps.sh"
+for file in "$APP"/deploy/*.sh; do bash -n "$file"; done
 if [[ ! -e "$UNIT" ]]; then
     echo "First install: migrate the existing Caddy password gate"
     bash "$APP/deploy/migrate-auth-vps.sh"
@@ -120,6 +121,34 @@ chmod 644 /etc/systemd/system/tasksviewer-backup.service /etc/systemd/system/tas
 systemctl daemon-reload
 systemctl enable --now tasksviewer-backup.timer
 systemctl start tasksviewer-backup.service
+install -o root -g root -m 0755 "$APP/deploy/monitor-vps.sh" "$RUNTIME/monitor-vps.sh"
+cat > /etc/systemd/system/tasksviewer-monitor.service <<EOF
+[Unit]
+Description=TasksViewer health and resource monitor
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash $RUNTIME/monitor-vps.sh
+UMask=0077
+NoNewPrivileges=yes
+EOF
+cat > /etc/systemd/system/tasksviewer-monitor.timer <<'EOF'
+[Unit]
+Description=Check TasksViewer every 15 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target
+EOF
+chmod 644 /etc/systemd/system/tasksviewer-monitor.service /etc/systemd/system/tasksviewer-monitor.timer
+systemctl daemon-reload
+systemctl enable --now tasksviewer-monitor.timer
+systemctl start tasksviewer-monitor.service || echo "WARNING: check journalctl -u tasksviewer-monitor.service"
+install -d -m 0700 /var/lib/tasksviewer-deploy
+git -C "$APP" rev-parse HEAD > /var/lib/tasksviewer-deploy/last-successful
 echo "TasksViewer ready: https://$HOST"
 echo "Database: /var/lib/tasksviewer/tasksviewer.sqlite"
 echo "Daily verified backups: /var/backups/tasksviewer"
