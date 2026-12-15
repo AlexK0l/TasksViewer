@@ -58,7 +58,7 @@ async function post(page,url,body){const r=await page.request.post(base+url,{hea
   await p.reload();await synced(p);
   p.once("dialog",d=>d.accept("Closed board"));
   await p.locator("#new-board").click();await p.locator("#board-header h1").filter({hasText:"Closed board"}).waitFor();await synced(p);
-  await p.locator(".add-card").first().click();await p.locator("#task-title").fill("Alice task");await p.locator("#task-person").selectOption(alice.data.member.id);await p.locator("#task-due").fill(new Date().toISOString().slice(0,10));
+  await p.locator(".add-card").first().click();assert.equal(await p.locator("#task-assignee").count(),0);assert.equal(await p.locator("#previous-assignee").isVisible(),false);await p.locator("#task-title").fill("Alice task");await p.locator("#task-person").selectOption(alice.data.member.id);await p.locator("#task-due").fill(new Date().toISOString().slice(0,10));
   await p.locator("#comment-input").fill("Initial comment");await p.locator("#add-comment").click();await p.locator("#task-form button[type=submit]").click();
   await p.locator(".task-title").filter({hasText:"Alice task"}).waitFor();await synced(p);
   await p.locator(".task-title").filter({hasText:"Alice task"}).click();
@@ -72,7 +72,7 @@ async function post(page,url,body){const r=await page.request.post(base+url,{hea
   await p.locator("#overview-content .access-row").filter({hasText:"Alice"}).locator("select").selectOption("editor");
   p.once("dialog",d=>d.accept());
   await p.getByRole("button",{name:"Сохранить права",exact:true}).click();
-  await p.locator("#overview-dialog").waitFor({state:"hidden"});await synced(p);
+  await p.locator("#overview-page").waitFor({state:"hidden"});await synced(p);
   const editor=await login("alice");
   await editor.page.locator("#boards button").filter({hasText:"Closed board"}).waitFor();
   await editor.page.getByRole("button",{name:"Мои задачи",exact:true}).click();
@@ -81,7 +81,7 @@ async function post(page,url,body){const r=await page.request.post(base+url,{hea
   assert.equal(await editor.page.getByRole("button",{name:"Мои задачи",exact:true}).getAttribute("aria-current"),"page");
   await editor.page.locator("#boards button").filter({hasText:"Closed board"}).click();
   assert(await editor.page.locator("#board-page").isVisible());
-  assert.equal(await editor.page.locator("#overview-dialog").isVisible(),false);
+  assert.equal(await editor.page.locator("#overview-page").isVisible(),false);
   await editor.page.getByRole("button",{name:"Календарь",exact:true}).click();
   await editor.page.locator(".calendar-grid").waitFor();
   await editor.page.locator("#overview-close").click();
@@ -94,6 +94,30 @@ async function post(page,url,body){const r=await page.request.post(base+url,{hea
   await p.getByRole("button",{name:"Архив и корзина",exact:true}).click();await p.locator("#overview-content button").filter({hasText:"Alice task"}).click();
   await p.locator("#task-dialog").waitFor();p.once("dialog",d=>d.accept());await p.locator("#delete-task").click();await synced(p);
   await p.locator(".task-title").filter({hasText:"Alice task"}).waitFor();
+  // Legacy text names must survive unrelated edits, but selecting an account
+  // removes the duplicate name and unassigning must not resurrect it.
+  const workspaceURL=base+"/api/workspace?scope=shared";
+  const old=await (await p.request.get(workspaceURL)).json();
+  const next=JSON.parse(JSON.stringify(old.state));
+  const card={...next.boards[0].columns[0].cards[0],id:crypto.randomUUID(),title:"Historical task",assignee:"Legacy person",assigneeId:"",comments:[],checklist:[],collaborators:[],watchers:[],dependsOn:[],parentId:""};
+  next.boards[0].columns[0].cards.push(card);
+  assert.equal((await post(p,"/api/workspace?scope=shared",{revision:old.revision,state:next,base:old.state})).status,200);
+  await p.reload();await synced(p);
+  const historical=p.locator(".task-title").filter({hasText:"Historical task"});
+  await historical.click();
+  assert.equal(await p.locator("#task-assignee").count(),0);
+  assert(await p.locator("#previous-assignee").isVisible());
+  assert((await p.locator("#previous-assignee").textContent()).includes("Legacy person"));
+  await p.locator("#task-form button[type=submit]").click();await synced(p);
+  const savedCard=async()=>{const result=await (await p.request.get(workspaceURL)).json();return result.state.boards.flatMap(b=>b.columns.flatMap(c=>c.cards)).find(t=>t.id===card.id)};
+  assert.equal((await savedCard()).assignee,"Legacy person");
+  await historical.click();await p.locator("#task-person").selectOption(alice.data.member.id);
+  assert.equal(await p.locator("#previous-assignee").isVisible(),false);
+  await p.locator("#task-form button[type=submit]").click();await synced(p);
+  assert.equal((await savedCard()).assigneeId,alice.data.member.id);assert.equal((await savedCard()).assignee,"");
+  await historical.click();await p.locator("#task-person").selectOption("");
+  await p.locator("#task-form button[type=submit]").click();await synced(p);
+  assert.equal((await savedCard()).assigneeId,"");assert.equal((await savedCard()).assignee,"");
   await editor.page.setViewportSize({width:390,height:844});
   const mobileWidth=await editor.page.locator("body").evaluate(node=>node.scrollWidth);
   assert(mobileWidth<=391,"Unexpected horizontal page overflow: "+mobileWidth);
