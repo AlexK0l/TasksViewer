@@ -253,4 +253,4 @@ if(require.main===module){
   else if(process.argv[2]==="--backup"&&process.argv[3]&&process.argv[4])backup(process.argv[3],process.argv[4]);
   else {console.error("Use --self-test or --backup SOURCE DESTINATION");process.exitCode=1;}
 }
-module.exports={openStore,workspaceScope,mayWrite,normalizeLogin,validLogin,clearMemberCookie,MAX_STATE_BYTES,validateState,selfTest};
+module.exports={openStore,workspaceScope,mayWrite,normalizeLogin,validLogin,clearMemberCookie,MAX_STATE_BYTES,validateState,backup,selfTest};
