@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { promisify } = require("node:util");
 const {openStore,workspaceScope,mayWrite,normalizeLogin,validLogin,clearMemberCookie,MAX_STATE_BYTES,selfTest:sqliteTest} = require("./workspace.cjs");
+const {teamStore,MAX_FILE,failure}=require("./team.cjs");
 const scrypt = promisify(crypto.scrypt);
 const COOKIE = "__Host-tasksviewer_session";
 const MAX_AGE = 30 * 24 * 60 * 60;
@@ -74,9 +75,12 @@ function membersPage(actorId="admin") {
 }
 
 function makeServer({auth, host, boardHtml, store, sessionKey}) {
+  const team=teamStore(store);
+  const streams=new Set();
+  let uploads=0;
   const marker = '<button id="export"';
   if (!boardHtml.includes(marker)) throw Error("Board toolbar marker not found");
-  const board = boardHtml.replace('<html lang="ru">','<html lang="ru" data-server="1">').replace(marker, '<form method="post" action="/api/auth/logout" style="margin:0"><button class="ghost" type="submit">Выйти</button></form>' + marker);
+  const board = boardHtml.replace("</head>",'<link rel="manifest" href="/manifest.webmanifest"></head>').replace('<html lang="ru">','<html lang="ru" data-server="1">').replace(marker, '<form method="post" action="/api/auth/logout" style="margin:0"><button class="ghost" type="submit">Выйти</button></form>' + marker);
   const origin = "https://" + host;
   const attempts = new Map();
   let globalWindow = {start: 0, count: 0}, inFlight = 0;
@@ -96,7 +100,7 @@ function makeServer({auth, host, boardHtml, store, sessionKey}) {
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY",
       "Referrer-Policy": "same-origin",
-      "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; manifest-src 'self'; worker-src 'self'",
       ...extra
     });
     res.end(req.method === "HEAD" ? undefined : body);
@@ -124,6 +128,8 @@ function makeServer({auth, host, boardHtml, store, sessionKey}) {
     const get=req.method==="GET"||req.method==="HEAD";
     if(!get&&req.headers.origin!==origin)return json(req,res,403,{error:"Недопустимый источник запроса"});
     if(route==="/api/me"&&get)return json(req,res,200,{user});
+    const actorParam=url.searchParams.get("actor");
+    if(actorParam!==null&&actorParam!==user.id)return json(req,res,403,{error:"Учётная запись изменилась"});
     if(route==="/api/workspace"){
       let scope;
       const requested=url.searchParams.get("scope")||"shared";
@@ -131,24 +137,102 @@ function makeServer({auth, host, boardHtml, store, sessionKey}) {
       if(actor!==null&&actor!==user.id)return json(req,res,403,{error:"Учётная запись изменилась"});
       try{scope=workspaceScope(user,requested);}catch(e){return json(req,res,400,{error:e.message});}
       if(get){
-        const current=store.read(scope);
+        const current=team.read(user,requested);
         if(url.searchParams.get("since")===String(current.revision))return send(req,res,204);
         return json(req,res,200,current);
       }
       if(req.method!=="POST")return json(req,res,405,{error:"Метод не поддерживается"});
       if(!mayWrite(user,requested))return json(req,res,403,{error:"Только просмотр общих досок"});
       let data;
-      try{data=await readJson(req,MAX_STATE_BYTES+4096);}catch(e){return json(req,res,400,{error:"Некорректные данные или превышен лимит 5 МБ"});}
+      try{data=await readJson(req,MAX_STATE_BYTES*2+65536);}catch(e){return json(req,res,400,{error:"Некорректные данные или превышен лимит 5 МБ"});}
       // Permissions are rechecked after the asynchronous body read.
       const currentUser=principal(req);
       if(data.actor!==undefined&&data.actor!==user.id)return json(req,res,403,{error:"Учётная запись изменилась"});
       if(!currentUser||currentUser.id!==user.id||!mayWrite(currentUser,requested))return json(req,res,403,{error:"Доступ изменился"});
       let result;
-      try{result=store.write(scope,data.revision,data.state);}catch(e){
+      try{result=team.write(currentUser,requested,data.revision,data.state,data.base);}catch(e){
         if(e.code?.startsWith("ERR_SQLITE"))throw e;
-        return json(req,res,400,{error:"Некорректные данные: "+e.message});
+        return json(req,res,e.status||400,{error:e.message});
       }
-      return json(req,res,result.ok?200:409,{revision:result.revision,updatedAt:result.updatedAt,error:result.ok?undefined:"Доска уже изменена другим пользователем"});
+      return json(req,res,200,result);
+    }
+    const q=(key)=>url.searchParams.get(key)||"";
+    const requested=q("scope")||"shared";
+    function live(){
+      const current=principal(req);
+      if(!current||current.id!==user.id)failure("Доступ изменился",403);
+      return current;
+    }
+    const teamRoutes=new Set(["/api/overview","/api/access","/api/history","/api/inbox","/api/card-info","/api/file","/api/files/upload","/api/files/remove","/api/security","/api/profile/password","/api/events"]);
+    if(teamRoutes.has(route)){
+      try {
+        if(route==="/api/overview"&&get)return json(req,res,200,team.overview(user));
+        if(route==="/api/history"&&get)return json(req,res,200,{events:team.history(user,requested,q("board"),q("card"))});
+        if(route==="/api/inbox"&&get)return json(req,res,200,{notices:team.inbox(user)});
+        if(route==="/api/security"&&get)return json(req,res,200,{events:team.securityLog(user)});
+        if(route==="/api/access"&&get)return json(req,res,200,team.getAccess(user,q("board")));
+        if(route==="/api/card-info"&&get){
+          if(!q("board")||!q("card"))failure("Укажите карточку");
+          return json(req,res,200,team.cardInfo(user,requested,q("board"),q("card")));
+        }
+        if(route==="/api/file"&&get){
+          const file=team.file(user,q("id"));
+          return send(req,res,200,Buffer.from(file.content),{"Content-Type":"application/octet-stream","Content-Disposition":"attachment; filename=\"attachment\"; filename*=UTF-8''"+encodeURIComponent(file.name).replace(/['()*]/g,x=>"%"+x.charCodeAt(0).toString(16).toUpperCase()),"Content-Length":file.size});
+        }
+        if(route==="/api/events"&&req.method==="GET"){
+          if(streams.size>=100)return json(req,res,429,{error:"Лимит подключений"});
+          res.writeHead(200,{"Content-Type":"text/event-stream; charset=utf-8","Cache-Control":"no-store, no-transform","X-Accel-Buffering":"no","X-Content-Type-Options":"nosniff"});
+          res.flushHeaders();
+          let previous="",ticks=0;
+          const emit=()=>{
+            try{
+              const current=principal(req);
+              if(!current||current.id!==user.id){res.end();return}
+              const key=store.read("shared").revision+":"+store.read("personal:"+current.id).revision+":"+current.role;
+              if(key!==previous){previous=key;res.write("event: change\ndata: 1\n\n");}
+              else if(++ticks%5===0)res.write(": heartbeat\n\n");
+            }catch{res.end()}
+          };
+          const timer=setInterval(emit,2500);
+          streams.add(res);res.on("close",()=>{clearInterval(timer);streams.delete(res)});
+          emit();return;
+        }
+        if(req.method!=="POST")return json(req,res,405,{error:"Метод не поддерживается"});
+        if(route==="/api/files/upload"){
+          if(uploads>=2)failure("Слишком много загрузок",429);
+          if(!q("board")||!q("card"))failure("Укажите карточку");
+          if(String(req.headers["content-type"]||"").split(";")[0]!=="application/octet-stream")failure("Некорректный тип запроса",415);
+          if(Number(req.headers["content-length"]||0)>MAX_FILE)failure("Файл больше 5 МБ",413);
+          uploads++;
+          try{
+            let size=0;const chunks=[];
+            for await(const chunk of req){size+=chunk.length;if(size>MAX_FILE)failure("Файл больше 5 МБ",413);chunks.push(chunk)}
+            return json(req,res,201,team.upload(live(),requested,q("board"),q("card"),q("name"),Buffer.concat(chunks)));
+          }finally{uploads--}
+        }
+        const data=await readJson(req,16384);
+        const current=live();
+        if(data.actor!==undefined&&data.actor!==current.id)failure("Учётная запись изменилась",403);
+        if(route==="/api/access")return json(req,res,200,team.setAccess(current,q("board"),data));
+        if(route==="/api/inbox"){team.markSeen(current,data.id??null);return json(req,res,200,{ok:true});}
+        if(route==="/api/files/remove"){team.removeFile(current,data.id);return json(req,res,200,{ok:true});}
+        if(route==="/api/profile/password"){
+          if(current.id==="admin")failure("Пароль основной учётной записи меняется на сервере",403);
+          if(!passwordOK(data.password)||!passwordOK(data.current))failure("Пароль от 8 символов");
+          if(inFlight>=2)failure("Повторите позже",429);
+          inFlight++;
+          try{
+            const row=store.memberByLogin(current.login);
+            if(!row||!await makeAuth(row.password_hash,sessionKey).passwordMatches(data.current))failure("Неверный текущий пароль",400);
+            const hash=await hashPassword(data.password);
+            const verified=live(),latest=store.memberByLogin(verified.login);
+            if(!latest||latest.password_hash!==row.password_hash)failure("Пароль уже изменился",409);
+            store.editMember(current.id,{hash});team.security(current,"password_change",current.id);
+            return json(req,res,200,{ok:true});
+          }finally{inFlight--}
+        }
+        return json(req,res,405,{error:"Метод не поддерживается"});
+      }catch(e){if(e.code?.startsWith("ERR_SQLITE"))throw e;return json(req,res,e.status||400,{error:e.message});}
     }
     if(route==="/api/members"||route==="/api/members/edit"){
       if(user.role!=="admin")return json(req,res,403,{error:"Требуются права администратора"});
@@ -168,7 +252,7 @@ function makeServer({auth, host, boardHtml, store, sessionKey}) {
           if(!validLogin(normalizeLogin(d.login))||!passwordOK(d.password))return json(req,res,400,{error:"Логин 3–40 латинских символов, пароль от 8 символов"});
           const hash=await hashPassword(d.password);
           if(!stillAdmin())return json(req,res,403,{error:"Права доступа изменились"});
-          return json(req,res,201,{member:store.addMember({login:d.login,name:d.name,role:d.role,hash})});
+          const member=store.addMember({login:d.login,name:d.name,role:d.role,hash});team.security(user,"member_create",member.id);return json(req,res,201,{member});
         }
         const changes={};
         if("enabled" in d){if(typeof d.enabled!=="boolean")throw Error("Некорректный статус");changes.enabled=d.enabled?1:0;}
@@ -177,7 +261,7 @@ function makeServer({auth, host, boardHtml, store, sessionKey}) {
         if(typeof d.id!=="string"||!Object.keys(changes).length)throw Error("Некорректный запрос");
         if(d.id==="admin")return json(req,res,403,{error:"Основная учётная запись защищена"});
         if(!stillAdmin())return json(req,res,403,{error:"Права доступа изменились"});
-        return json(req,res,200,{member:store.editMember(d.id,changes)});
+        const member=store.editMember(d.id,changes);team.security(user,"member_edit",member.id);return json(req,res,200,{member});
       }catch(e){if(e.code?.startsWith("ERR_SQLITE"))throw e;return json(req,res,400,{error:"Не удалось сохранить: "+e.message});}
       finally{inFlight--;}
     }
@@ -191,6 +275,9 @@ function makeServer({auth, host, boardHtml, store, sessionKey}) {
     const valid=Boolean(user);
     if(route.startsWith("/api/")&&!["/api/auth/login","/api/auth/logout"].includes(route))return handleAPI(req,res,route,user,url);
     if (req.method === "GET" || req.method === "HEAD") {
+      if(route==="/manifest.webmanifest")return send(req,res,200,JSON.stringify({name:"TasksViewer",short_name:"TasksViewer",id:"/",start_url:"/",scope:"/",display:"standalone",background_color:"#172132",theme_color:"#2563eb",icons:[{src:"/app-icon.svg",sizes:"any",type:"image/svg+xml",purpose:"any"}]}),{"Content-Type":"application/manifest+json"});
+      if(route==="/app-icon.svg")return send(req,res,200,'<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" rx="100" fill="#2563eb"/><rect x="112" y="106" width="118" height="300" rx="22" fill="#fff"/><rect x="282" y="106" width="118" height="205" rx="22" fill="#fff"/></svg>',{"Content-Type":"image/svg+xml"});
+      if(route==="/sw.js")return send(req,res,200,'self.addEventListener("install",()=>self.skipWaiting());self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));self.addEventListener("fetch",e=>{});',{"Content-Type":"application/javascript","Service-Worker-Allowed":"/"});
       if (route === "/login") return valid ? redirect(req,res,"/") : send(req,res,200,loginPage());
       if(route==="/members")return !valid?redirect(req,res,"/login"):user.role==="admin"?send(req,res,200,membersPage(user.id)):send(req,res,403,"Forbidden");
       if (route === "/" || route === "/index.html") {
@@ -202,7 +289,7 @@ function makeServer({auth, host, boardHtml, store, sessionKey}) {
       return send(req,res,405,"Method not allowed");
     }
     if (req.headers.origin !== origin) return send(req,res,403,"Forbidden");
-    if (route === "/api/auth/logout") {store.logout(req.headers.cookie);return redirect(req,res,"/login",{"Set-Cookie":[clearCookie,clearMemberCookie]});}
+    if (route === "/api/auth/logout") {if(user)team.security(user,"logout");store.logout(req.headers.cookie);return redirect(req,res,"/login",{"Set-Cookie":[clearCookie,clearMemberCookie]});}
     if (String(req.headers["content-type"] || "").split(";")[0] !== "application/x-www-form-urlencoded") {
       return send(req,res,415,"Unsupported content type");
     }
@@ -228,11 +315,11 @@ function makeServer({auth, host, boardHtml, store, sessionKey}) {
         if(!member||!member.enabled||!matches)return send(req,res,401,loginPage("Неверный логин или пароль"));
         const cookie=store.session(member.id,member.password_hash);
         if(!cookie)return send(req,res,401,loginPage("Доступ изменился"));
-        store.logout(req.headers.cookie);
+        store.logout(req.headers.cookie);team.security({id:member.id},"login");
         return redirect(req,res,"/",{"Set-Cookie":[clearCookie,cookie]});
       }
       if (!(await auth.passwordMatches(password))) return send(req,res,401,loginPage("Неверный логин или пароль"));
-      store.logout(req.headers.cookie);
+      store.logout(req.headers.cookie);team.security({id:"admin"},"login");
       return redirect(req,res,"/",{"Set-Cookie":[auth.cookie(),clearMemberCookie]});
     } finally { inFlight--; }
   }
@@ -243,6 +330,7 @@ function makeServer({auth, host, boardHtml, store, sessionKey}) {
       else res.destroy();
     });
   });
+  server.closeStreams=()=>{for(const res of streams)res.end();};
   return server;
 }
 
@@ -362,7 +450,7 @@ async function main() {
   if(!filename)throw Error("Set TASKSVIEWER_DB_PATH or systemd StateDirectory=tasksviewer");
   const store=openStore(filename);
   const server = makeServer({auth,host,store,sessionKey:process.env.TASKSVIEWER_SESSION_KEY,boardHtml:fs.readFileSync(path.join(__dirname,"index.html"),"utf8")});
-  const shutdown=()=>server.close(()=>{store.close();process.exit(0)});
+  const shutdown=()=>{server.closeStreams();server.close(()=>{store.close();process.exit(0)});};
   process.once("SIGTERM",shutdown);process.once("SIGINT",shutdown);
   server.listen(port,"127.0.0.1",()=>console.log("TasksViewer listening on loopback port "+port));
 }
