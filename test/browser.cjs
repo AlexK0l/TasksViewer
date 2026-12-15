@@ -10,7 +10,7 @@ function listen(server){return new Promise((resolve,reject)=>{server.once("error
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function waitReady(port){
   for(let i=0;i<60;i++){
-    try{const response=await fetch("http://127.0.0.1:"+port+"/api/me",{headers:{Host:host}});if(response.status===401)return}catch{}
+    try{const status=await new Promise((resolve,reject)=>{const req=http.get({hostname:"127.0.0.1",port,path:"/api/me",headers:{Host:host}},res=>{res.resume();resolve(res.statusCode)});req.on("error",reject);req.setTimeout(1000,()=>req.destroy(Error("Health timeout")))});if(status===401)return;if(i===59)logs.push("Health HTTP "+status)}catch(e){if(i===59)logs.push(e.message)}
     if(backend.exitCode!==null)throw Error("Server failed: "+logs.join(""));
     await sleep(200)
   }
