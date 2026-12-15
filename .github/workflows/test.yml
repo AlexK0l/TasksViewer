@@ -18,3 +18,6 @@ jobs:
       - run: node test/team.cjs
       - run: node test/totp.cjs
       - run: for file in deploy/*.sh; do bash -n "$file"; done
+      - run: npm install --no-save --ignore-scripts playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node test/browser.cjs
