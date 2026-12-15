@@ -50,7 +50,7 @@
 *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;color:var(--ink);background:var(--bg);font-size:13px}button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer;border:1px solid transparent;background:transparent;border-radius:4px;padding:5px 9px;min-height:30px;text-align:center;line-height:1.35}button:hover{background:var(--hover)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button:disabled{opacity:.5;cursor:default}button.primary{color:#fff;background:#245a9c;border-color:#245a9c;font-weight:600}button.primary:hover{background:#19467f}.ghost{border-color:var(--line);background:var(--panel)}.ghost:hover{background:var(--hover)}.danger,.overdue-text{color:var(--danger)}.muted,.note{color:var(--muted)}.icon{padding:3px 6px;min-width:26px;min-height:28px}.spacer,.grow{flex:1;min-width:0}a{color:var(--accent)}
 .topbar{min-height:49px;display:flex;align-items:center;gap:12px;padding:6px 16px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
 .logo{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:650;white-space:nowrap;letter-spacing:-.3px}.logo-mark{width:21px;height:21px;padding:4px;display:grid;grid-template-columns:repeat(2,1fr);gap:3px;background:#245a9c;border-radius:3px}.logo-mark i{display:block;background:white;border-radius:1px}.logo-mark i+i{height:65%}
-.topbar #space-scope{width:auto;max-width:180px;font-size:13px;min-height:30px;padding:4px 8px}.local{color:var(--muted);max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}.sync-status{font-size:12px;color:var(--muted);white-space:nowrap}.sync-status[data-state="ok"]{color:var(--success)}.sync-status[data-state="error"]{color:var(--danger)}
+.topbar #space-scope{width:auto;max-width:180px;font-size:13px;min-height:30px;padding:4px 8px}.account-name{color:var(--muted);max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}.sync-status{font-size:12px;color:var(--muted);white-space:nowrap}.sync-status[data-state="ok"]{color:var(--success)}.sync-status[data-state="error"]{color:var(--danger)}
 .theme-toggle{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:32px;height:32px;padding:0;border:1px solid var(--line);border-radius:4px;background:var(--panel)}.theme-toggle svg{display:block;flex-shrink:0;width:17px;height:17px}.theme-toggle .theme-sun{display:none}:root[data-theme="dark"] .theme-toggle .theme-moon{display:none}:root[data-theme="dark"] .theme-toggle .theme-sun{display:block}
 .top-actions{position:relative;flex-shrink:0}.top-actions>summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:4px;padding:6px 9px;white-space:nowrap;background:var(--panel)}.top-actions>summary::-webkit-details-marker{display:none}.top-actions>summary:hover{background:var(--hover)}.top-actions[open]>summary{background:var(--hover)}.action-menu{position:absolute;right:0;top:calc(100% + 4px);display:flex;flex-direction:column;gap:2px;min-width:200px;padding:4px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:4px;z-index:6}.action-menu button{display:block;text-align:left;width:100%;border-color:transparent;background:transparent}.action-menu button:hover{background:var(--hover)}.action-menu form{margin:0}
 .layout{display:flex;min-height:calc(100vh - 49px)}.sidebar{width:218px;flex-shrink:0;background:var(--sidebar);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px;padding:12px 9px;position:sticky;top:49px;max-height:calc(100vh - 49px);overflow:auto;scrollbar-width:thin}
@@ -62,8 +62,8 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 .overview-page{min-width:0;flex:1;background:var(--panel);padding:18px 22px 30px}.overview-heading{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:14px}.overview-heading h1{margin:0;font-size:21px;line-height:1.35;font-weight:650;flex:1}.overview-page h3{font-size:14px;font-weight:650;margin:15px 0 8px}.view-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:0;border:1px solid var(--line);margin:12px 0 18px}.metric{padding:10px 13px;border-right:1px solid var(--line);min-width:0}.metric:last-child{border-right:none}.metric strong{display:block;font-size:23px;margin-top:4px;font-weight:600;font-variant-numeric:tabular-nums}.metric span{font-size:12px}.table-wrap{overflow:auto}.view-table{width:100%;border-collapse:collapse;font-size:13px}.view-table th{color:var(--muted);font-weight:600;background:var(--bg);white-space:nowrap}.view-table td,.view-table th{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:middle}.view-table tbody tr:hover{background:var(--hover)}.view-table button{border:0;background:none;color:var(--accent);padding:0;min-height:0;text-align:left;white-space:normal}.view-table button:hover{text-decoration:underline}.view-table td .muted{font-size:11px}.view-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 12px}.view-section{margin-top:16px}.view-section h3{margin:0 0 9px}.view-card{border:0;border-bottom:1px solid var(--line);padding:9px 0;margin:0;overflow-wrap:anywhere}.view-card p{margin:4px 0}.view-card .detail-row{border:0;padding:0 0 5px}.view-card .bar-track{margin-bottom:3px}.note{font-size:12px;line-height:1.5}.bar-track{height:5px;background:var(--line);overflow:hidden}.bar-fill{height:100%;background:#6084b4}.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}.calendar-cell{min-height:100px;padding:6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:0}.calendar-cell button{font-size:12px;padding:2px 0;display:block;text-align:left;width:100%;min-height:0;overflow-wrap:anywhere;border:0;background:none;color:var(--accent)}.calendar-cell button.overdue-text{color:var(--danger)}.calendar-cell button:hover{text-decoration:underline}.calendar-cell.today{background:var(--selected)}.calendar-head{font-size:12px;color:var(--muted);font-weight:600;background:var(--bg);padding:6px;text-align:center;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}.access-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}.access-row span{flex:1}.overview-page .form-grid{max-width:520px}.overview-page pre.view-card{white-space:pre-wrap;user-select:all;border:1px solid var(--line);background:var(--bg);padding:10px}
 .toast{position:fixed;bottom:14px;right:16px;z-index:10;background:#29313d;color:white;border:1px solid #525b68;border-radius:4px;padding:8px 12px;max-width:calc(100vw - 32px);box-shadow:var(--shadow);font-size:12px}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}[data-readonly="true"] .write-action,[data-workspace-readonly="true"] .workspace-write{display:none!important}[data-readonly="true"] .task{cursor:pointer}
 @media(min-width:1450px){.column{width:286px;flex-basis:286px}}
-@media(max-width:900px){.topbar{gap:7px;padding:6px 10px}.local{max-width:115px}.sidebar{width:185px}.board-page{padding:12px}.column{width:248px;flex-basis:248px}.overview-page{padding:15px}.metric{border-bottom:1px solid var(--line)}}
-@media(max-width:720px){.topbar{min-height:44px;flex-wrap:wrap;position:relative;gap:6px}.logo{font-size:15px}.logo-mark{width:20px;height:20px}.topbar #space-scope{max-width:145px;font-size:12px}.local{display:none}.sync-status{font-size:11px}.topbar .spacer{min-width:0}.layout{flex-direction:column;min-height:calc(100vh - 44px)}.sidebar{position:static;width:100%;max-height:none;display:flex;flex-direction:row;align-items:center;gap:5px;padding:5px 8px;overflow-x:auto;border-right:none;border-bottom:1px solid var(--line)}.sidebar .side-heading,.side-foot{display:none}.view-nav,#boards,.view-nav .nav-group{display:flex;flex-direction:row;align-items:center;gap:2px;flex-shrink:0}.nav-item,.board-link,.new-board,#members-link{width:auto;white-space:nowrap;flex-shrink:0;font-size:12px}.board-link{max-width:200px;overflow:hidden;text-overflow:ellipsis}.nav-item.active,.board-link.active{border-left:1px solid transparent;border-bottom:2px solid var(--accent);padding-left:9px}.board-page{padding:12px 9px}.heading{flex-basis:100%}.heading h1,.overview-heading h1{font-size:19px}.board-header{gap:5px;margin-bottom:9px}.toolbar{gap:5px}.toolbar input{max-width:none}.toolbar select{max-width:145px}.column{width:260px;flex-basis:260px;max-height:65vh}.kanban{min-height:280px}.task-body{grid-template-columns:1fr;grid-template-areas:"summary" "properties" "activity";grid-template-rows:auto auto 1fr}.task-properties{border-left:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:12px;padding:12px}.task-summary{padding:12px 12px 0}.task-activity{padding:0 12px 12px}.dialog-top,.actions{padding:9px 12px}.overview-page{padding:12px 10px}.view-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.view-table td,.view-table th{padding:6px;min-width:75px}.calendar-cell{min-height:72px;padding:3px}.calendar-cell button{font-size:10px}.calendar-head{font-size:11px;padding:4px 1px}.topbar button{font-size:12px}}
+@media(max-width:900px){.topbar{gap:7px;padding:6px 10px}.account-name{max-width:115px}.sidebar{width:185px}.board-page{padding:12px}.column{width:248px;flex-basis:248px}.overview-page{padding:15px}.metric{border-bottom:1px solid var(--line)}}
+@media(max-width:720px){.topbar{min-height:44px;flex-wrap:wrap;position:relative;gap:6px}.logo{font-size:15px}.logo-mark{width:20px;height:20px}.topbar #space-scope{max-width:145px;font-size:12px}.account-name{display:none}.sync-status{font-size:11px}.topbar .spacer{min-width:0}.layout{flex-direction:column;min-height:calc(100vh - 44px)}.sidebar{position:static;width:100%;max-height:none;display:flex;flex-direction:row;align-items:center;gap:5px;padding:5px 8px;overflow-x:auto;border-right:none;border-bottom:1px solid var(--line)}.sidebar .side-heading,.side-foot{display:none}.view-nav,#boards,.view-nav .nav-group{display:flex;flex-direction:row;align-items:center;gap:2px;flex-shrink:0}.nav-item,.board-link,.new-board,#members-link{width:auto;white-space:nowrap;flex-shrink:0;font-size:12px}.board-link{max-width:200px;overflow:hidden;text-overflow:ellipsis}.nav-item.active,.board-link.active{border-left:1px solid transparent;border-bottom:2px solid var(--accent);padding-left:9px}.board-page{padding:12px 9px}.heading{flex-basis:100%}.heading h1,.overview-heading h1{font-size:19px}.board-header{gap:5px;margin-bottom:9px}.toolbar{gap:5px}.toolbar input{max-width:none}.toolbar select{max-width:145px}.column{width:260px;flex-basis:260px;max-height:65vh}.kanban{min-height:280px}.task-body{grid-template-columns:1fr;grid-template-areas:"summary" "properties" "activity";grid-template-rows:auto auto 1fr}.task-properties{border-left:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:12px;padding:12px}.task-summary{padding:12px 12px 0}.task-activity{padding:0 12px 12px}.dialog-top,.actions{padding:9px 12px}.overview-page{padding:12px 10px}.view-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.view-table td,.view-table th{padding:6px;min-width:75px}.calendar-cell{min-height:72px;padding:3px}.calendar-cell button{font-size:10px}.calendar-head{font-size:11px;padding:4px 1px}.topbar button{font-size:12px}}
 @media(max-width:370px){.form-grid{grid-template-columns:1fr}.full{grid-column:auto}.topbar{gap:4px}.topbar #space-scope{max-width:125px}}
 
 .boards-group,.management-group{display:flex;flex-direction:column;gap:1px;min-width:0}.boards-group .side-heading{padding-top:12px}.boards-group #boards{margin:0}.management-group:has(#secondary-views[hidden]):has(#members-link[hidden]){display:none}
@@ -71,10 +71,10 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 </style>
 </head>
 <body>
-<header class="topbar"><div class="logo"><span class="logo-mark" aria-hidden="true"><i></i><i></i></span>TasksViewer</div><div class="spacer"></div><select id="space-scope" aria-label="Рабочее пространство" hidden><option value="shared">Общие доски</option><option value="personal">Личные доски</option></select><span id="sync-status" class="sync-status" role="status" hidden></span><span id="space-label" class="local">Локальное пространство</span><button id="theme-toggle" class="theme-toggle" type="button" aria-label="Включить тёмную тему" title="Включить тёмную тему"><svg class="theme-moon" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.9 13.35A9 9 0 0 1 10.65 3.1a9 9 0 1 0 10.25 10.25Z"/></svg><svg class="theme-sun" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button><details class="top-actions" id="top-actions"><summary>Ещё ▾</summary><div class="action-menu"><button id="export" class="ghost">Экспорт досок</button><button id="import" class="ghost workspace-write">Импорт досок</button><button id="legacy-import" class="ghost workspace-write" hidden>Перенести локальные</button><input id="import-file" type="file" accept=".json,application/json" hidden></div></details></header>
+<header class="topbar"><div class="logo"><span class="logo-mark" aria-hidden="true"><i></i><i></i></span>TasksViewer</div><div class="spacer"></div><select id="space-scope" aria-label="Рабочее пространство" hidden><option value="shared">Общие доски</option><option value="personal">Личные доски</option></select><span id="sync-status" class="sync-status" role="status" hidden></span><span id="space-label" class="account-name">Рабочее пространство</span><button id="theme-toggle" class="theme-toggle" type="button" aria-label="Включить тёмную тему" title="Включить тёмную тему"><svg class="theme-moon" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.9 13.35A9 9 0 0 1 10.65 3.1a9 9 0 1 0 10.25 10.25Z"/></svg><svg class="theme-sun" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button><details class="top-actions" id="top-actions"><summary>Ещё ▾</summary><div class="action-menu"><button id="export" class="ghost">Экспорт досок</button><button id="import" class="ghost workspace-write">Импорт досок</button><button id="legacy-import" class="ghost workspace-write" hidden>Перенести локальные</button><input id="import-file" type="file" accept=".json,application/json" hidden></div></details></header>
 <div id="banner" class="banner" role="alert" hidden></div><div id="sync-alert" class="banner sync-alert" hidden><span id="sync-message" role="alert"></span><button id="sync-retry" class="ghost">Повторить</button><button id="sync-export" class="ghost">Скачать свою копию</button><button id="sync-reload" class="ghost">Загрузить с сервера</button></div>
-<div id="workspace-layout" class="layout"><aside class="sidebar" aria-label="Рабочее пространство"><nav id="views" class="view-nav" aria-label="Работа"></nav><div class="boards-group"><div class="side-heading">Доски</div><nav id="boards" aria-label="Список досок"></nav><button class="new-board workspace-write" id="new-board">+ Новая доска</button></div><div class="management-group"><nav id="secondary-views" class="view-nav" aria-label="Управление и настройки"></nav><button id="members-link" class="nav-item" hidden>Сотрудники</button></div><div id="space-foot" class="side-foot">Данные хранятся в этом браузере. Экспортируйте резервные копии.</div></aside>
-<main><div id="board-page" class="board-page"><div id="board-header" class="board-header"></div><div id="toolbar" class="toolbar"><input id="search" type="search" placeholder="Поиск по задачам…" aria-label="Поиск по задачам"><select id="priority-filter" aria-label="Приоритет"><option value="">Все приоритеты</option><option value="high">Высокий</option><option value="medium">Средний</option><option value="low">Низкий</option><option value="none">Без приоритета</option></select><select id="date-filter" aria-label="Фильтр по сроку"><option value="">Все сроки</option><option value="overdue">Просрочено</option><option value="today">Сегодня</option><option value="has">Со сроком</option></select><button id="reset-filter" class="ghost">Сбросить</button></div><div class="kanban" id="kanban" aria-label="Kanban-доска"></div></div><section id="overview-dialog" class="overview-page" aria-labelledby="overview-title" hidden><div class="overview-heading"><h1 id="overview-title" tabindex="-1">Рабочее пространство</h1><button id="overview-close" type="button" class="ghost">К доске</button></div><div id="overview-content"></div></section></main></div>
+<div id="workspace-layout" class="layout"><aside class="sidebar" aria-label="Рабочее пространство"><nav id="views" class="view-nav" aria-label="Работа"></nav><div class="boards-group"><div class="side-heading">Доски</div><nav id="boards" aria-label="Список досок"></nav><button class="new-board workspace-write" id="new-board">+ Новая доска</button></div><div class="management-group"><nav id="secondary-views" class="view-nav" aria-label="Управление и настройки"></nav><button id="members-link" class="nav-item" hidden>Сотрудники</button></div><div id="space-foot" class="side-foot">Данные хранятся на сервере.</div></aside>
+<main><div id="board-page" class="board-page"><div id="board-header" class="board-header"></div><div id="toolbar" class="toolbar"><input id="search" type="search" placeholder="Поиск по задачам…" aria-label="Поиск по задачам"><select id="priority-filter" aria-label="Приоритет"><option value="">Все приоритеты</option><option value="high">Высокий</option><option value="medium">Средний</option><option value="low">Низкий</option><option value="none">Без приоритета</option></select><select id="date-filter" aria-label="Фильтр по сроку"><option value="">Все сроки</option><option value="overdue">Просрочено</option><option value="today">Сегодня</option><option value="has">Со сроком</option></select><button id="reset-filter" class="ghost">Сбросить</button></div><div class="kanban" id="kanban" aria-label="Kanban-доска"></div></div><section id="overview-page" class="overview-page" aria-labelledby="overview-title" hidden><div class="overview-heading"><h1 id="overview-title" tabindex="-1">Рабочее пространство</h1><button id="overview-close" type="button" class="ghost">К доске</button></div><div id="overview-content"></div></section></main></div>
 <dialog id="task-dialog" aria-labelledby="dialog-title"><div class="dialog-inner"><div class="dialog-top"><h2 id="dialog-title">Карточка задачи</h2><button id="close-dialog" type="button" class="icon" aria-label="Закрыть">✕</button></div>
 <form id="task-form"><div class="task-body"><div class="task-summary"><div class="form-grid">
 <label class="full">Название<input id="task-title" maxlength="200" required></label>
@@ -82,12 +82,12 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 </div></div><div class="task-properties"><h3>Параметры</h3><div class="form-grid">
 <label>Колонка<select id="task-column"></select></label><label>Приоритет<select id="task-priority"><option value="none">Без приоритета</option><option value="low">Низкий</option><option value="medium">Средний</option><option value="high">Высокий</option></select></label>
 <label>Дата начала<input id="task-start" type="date" min="0001-01-01" max="9999-12-31"></label><label>Срок<input id="task-due" type="date" min="0001-01-01" max="9999-12-31"></label>
-<label id="person-field" class="full" hidden>Ответственный<select id="task-person"></select></label>
-<label class="full" id="legacy-person-field">Исполнитель (текст)<input id="task-assignee" maxlength="120" placeholder="Имя"></label>
+<label class="full">Ответственный<select id="task-person"></select></label>
+<p id="previous-assignee" class="full muted" hidden></p>
 <label class="full">Метки<input id="task-labels" maxlength="500" placeholder="Через запятую"></label>
 <label class="full inline-row"><input id="task-done" type="checkbox"> Выполнена</label>
 </div><details id="task-people-extra" open><summary>Участники</summary><div class="form-grid">
-<label id="collaborator-field" class="full" hidden>Соисполнители<select id="task-collaborators" multiple size="4"></select></label><label id="watcher-field" class="full" hidden>Наблюдатели<select id="task-watchers" multiple size="4"></select></label>
+<label class="full">Соисполнители<select id="task-collaborators" multiple size="4"></select></label><label class="full">Наблюдатели<select id="task-watchers" multiple size="4"></select></label>
 </div></details><details id="task-planning-extra"><summary>Планирование и связи</summary><div class="form-grid">
 <label>План, минут<input id="task-estimate" type="number" min="0" max="10000000" step="1"></label><label>Факт, минут<input id="task-spent" type="number" min="0" max="10000000" step="1"></label>
 <label class="full">Повтор после завершения<select id="task-repeat"><option value="none">Не повторять</option><option value="daily">Ежедневно</option><option value="weekly">Еженедельно</option><option value="monthly">Ежемесячно</option></select></label>
@@ -124,7 +124,7 @@ function validateState(s) {
   const boards=s.boards.map(b=>({id:id(b.id),title:required(b.title,120),department:opt(b.department,80),archived:flag(b.archived),columns:arr(b.columns,100).map(c=>({id:id(c.id),title:required(c.title,120),done:flag(c.done),cards:arr(c.cards,2000).map(t=>{
     const due=str(t.due,10);if(due&&!/^\d{4}-\d{2}-\d{2}$/.test(due))throw Error("Некорректная дата");
     if(!["none","low","medium","high"].includes(t.priority))throw Error("Некорректный приоритет");
-    return {id:id(t.id),title:required(t.title,200),description:str(t.description),due,priority:t.priority,assignee:str(t.assignee,120),assigneeId:opt(t.assigneeId,100),collaborators:refs(t.collaborators),watchers:refs(t.watchers),start:date(t.start),done:flag(t.done),archived:flag(t.archived),estimate:minutes(t.estimate),spent:minutes(t.spent),repeat:repeat(t.repeat),dependsOn:refs(t.dependsOn),parentId:opt(t.parentId,100),labels:arr(t.labels,12).map(l=>required(l,40)),checklist:arr(t.checklist,200).map(x=>{if(typeof x.done!=="boolean")throw Error("Некорректный пункт");return {id:id(x.id),text:required(x.text,300),done:x.done}}),comments:arr(t.comments,300).map(x=>({id:id(x.id),text:required(x.text,2000),date:str(x.date,40)}))};
+    return {id:id(t.id),title:required(t.title,200),description:str(t.description),due,priority:t.priority,assignee:opt(t.assignee,120),assigneeId:opt(t.assigneeId,100),collaborators:refs(t.collaborators),watchers:refs(t.watchers),start:date(t.start),done:flag(t.done),archived:flag(t.archived),estimate:minutes(t.estimate),spent:minutes(t.spent),repeat:repeat(t.repeat),dependsOn:refs(t.dependsOn),parentId:opt(t.parentId,100),labels:arr(t.labels,12).map(l=>required(l,40)),checklist:arr(t.checklist,200).map(x=>{if(typeof x.done!=="boolean")throw Error("Некорректный пункт");return {id:id(x.id),text:required(x.text,300),done:x.done}}),comments:arr(t.comments,300).map(x=>({id:id(x.id),text:required(x.text,2000),date:str(x.date,40)}))};
   })}))}));
   return {version:1,active:boards.some(b=>b.id===s.active)?s.active:(boards[0]?.id||null),boards};
 }
@@ -174,42 +174,38 @@ function mergeVisible(base,current,next){
 
 const $=id=>document.getElementById(id);
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
-const STORE="tasksviewer.v1";
+const LEGACY_STORE="tasksviewer.v1";
 const priorityNames={none:"Без приоритета",low:"Низкий",medium:"Средний",high:"Высокий"};
 const makeCard=title=>({id:uid(),title,description:"",due:"",priority:"none",assignee:"",assigneeId:"",collaborators:[],watchers:[],start:"",done:false,archived:false,estimate:0,spent:0,repeat:"none",dependsOn:[],parentId:"",labels:[],checklist:[],comments:[]});
 const makeBoard=title=>({id:uid(),title,department:"",archived:false,columns:["К выполнению","В работе","На проверке","Готово"].map((title,i)=>({id:uid(),title,done:i===3,cards:[]}))});
-function initial(){const b=makeBoard("Моя первая доска");const a=makeCard("Спланировать первую неделю");a.labels=["Планирование"];a.priority="medium";a.checklist=[{id:uid(),text:"Определить цели",done:false},{id:uid(),text:"Распределить задачи",done:false}];b.columns[0].cards.push(a);const c=makeCard("Познакомиться с TasksViewer");c.description="Откройте карточку, добавьте сроки, метки и чек-лист. Перетащите её в другую колонку.";c.labels=["Старт"];b.columns[1].cards.push(c);return {version:1,active:b.id,boards:[b]}}
-const REMOTE=document.documentElement.dataset.server==="1";
+const SERVER_PAGE=document.documentElement.dataset.server==="1";
 const emptyState=()=>({version:1,active:null,boards:[]});
-let state=emptyState(),storageBlocked=false,me=null,scope="shared",revision=0,loaded=false,loading=false,sending=false,conflict=false,authLost=false,polling=false,booting=false;
+let state=emptyState(),me=null,scope="shared",revision=0,loaded=false,loading=false,sending=false,conflict=false,authLost=false,polling=false,booting=false;
 let generation=0,acknowledged=0,pending=null,epoch=0,lastSyncError="",legacyState=null,saveWarning=false;
-let remoteBase=null,teamEnabled=false,permissions={},directory=[];
-function boardPermission(id){return !teamEnabled||scope==="personal"||me?.role==="admin"?"editor":Object.hasOwn(permissions,id)?permissions[id]:null}
+let remoteBase=null,permissions={},directory=[],legacyChecked=false;
+function boardPermission(id){return scope==="personal"||me?.role==="admin"?"editor":Object.hasOwn(permissions,id)?permissions[id]:null}
 function snapshotOf(value){const out=validateState(value);out.active=null;return out}
-function metadata(data){if(data.team){teamEnabled=true;permissions=data.permissions||{};directory=Array.isArray(data.directory)?data.directory:directory;}}
+function metadata(data){if(data.team!==true||!data.permissions||!Array.isArray(data.directory))throw Error("Некорректный ответ сервера");permissions=data.permissions;directory=data.directory;}
 function banner(msg){$("banner").textContent=msg;$("banner").hidden=false}
 function dirty(){return generation!==acknowledged||pending!==null}
-function workspaceWritable(){return !REMOTE||(loaded&&!loading&&!conflict&&!authLost&&!!me&&(scope==="personal"||me.role!=="viewer"))}
-function writable(){return workspaceWritable()&&(!REMOTE||!state.active||boardPermission(state.active)==="editor")}
-function canCreateBoard(){return workspaceWritable()}
+function workspaceWritable(){return loaded&&!loading&&!conflict&&!authLost&&!!me&&(scope==="personal"||me.role!=="viewer")}
+function writable(){return workspaceWritable()&&(!state.active||boardPermission(state.active)==="editor")}
 function syncStatus(text,kind=""){$("sync-status").textContent=text;$("sync-status").dataset.state=kind}
 function updateAccess(){
   document.documentElement.dataset.readonly=String(!writable());
   document.documentElement.dataset.workspaceReadonly=String(!workspaceWritable());
-  $("workspace-layout").inert=REMOTE&&(!loaded||loading);
-  $("export").disabled=REMOTE&&!loaded;
+  $("workspace-layout").inert=!loaded||loading;
+  $("export").disabled=!loaded;
   $("import").disabled=!workspaceWritable();
-  $("space-scope").disabled=REMOTE&&(!loaded||loading||dirty()||!!draft);
-  $("members-link").hidden=!REMOTE||me?.role!=="admin";
-  $("legacy-import").hidden=!REMOTE||me?.id!=="admin"||!legacyState?.boards.length;
-  if(REMOTE){
-    $("space-label").textContent=me?me.name:"Рабочее пространство";
-    $("space-foot").textContent=scope==="shared"?(me?.role==="viewer"?"Общие доски · только просмотр":"Данные хранятся на сервере"):"Личные доски · только вы";
-  }
+  $("space-scope").disabled=!loaded||loading||dirty()||!!draft;
+  $("members-link").hidden=me?.role!=="admin";
+  $("legacy-import").hidden=me?.id!=="admin"||!legacyState?.boards.length;
+  $("space-label").textContent=me?me.name:"Рабочее пространство";
+  $("space-foot").textContent=scope==="shared"?(me?.role==="viewer"?"Общие доски · только просмотр":"Данные хранятся на сервере"):"Личные доски · только вы";
 }
 function recoveryKey(){return "tasksviewer.unsent.v2."+me.id+"."+scope}
 function remember(){
-  if(!REMOTE||!me)return;
+  if(!me)return;
   try{
     if(!dirty()){sessionStorage.removeItem(recoveryKey());saveWarning=false;return}
     sessionStorage.setItem(recoveryKey(),JSON.stringify({revision,generation,acknowledged,pending,state,remoteBase}));
@@ -244,28 +240,25 @@ function urlFor(since){return "/api/workspace?scope="+encodeURIComponent(scope)+
 function applyRemote(data){
   const next=validateState(data.state),active=state.active;
   next.active=next.boards.some(b=>b.id===active)?active:(next.boards[0]?.id||null);
-  metadata(data);state=next;revision=data.revision;remoteBase=teamEnabled?snapshotOf(data.state):null;
+  metadata(data);state=next;revision=data.revision;remoteBase=snapshotOf(data.state);
   render();
 }
 async function flush(){
-  if(!REMOTE||!me||!loaded||loading||sending||conflict||authLost||!dirty())return;
+  if(!me||!loaded||loading||sending||conflict||authLost||!dirty())return;
   if(!workspaceWritable()){conflict=true;reportSync("Нет прав на сохранение. Скачайте свою копию и загрузите данные с сервера.",{retry:false,reload:true});return}
   sending=true;
   const mine=epoch;
-  if(!pending)pending={revision,generation,state:snapshot(),base:teamEnabled&&remoteBase?snapshotOf(remoteBase):undefined};
+  if(!pending)pending={revision,generation,state:snapshot(),base:remoteBase?snapshotOf(remoteBase):undefined};
   remember();syncStatus("Сохранение…");
   try{
     const result=await api(urlFor(),{actor:me.id,revision:pending.revision,state:pending.state,base:pending.base});
     if(mine!==epoch)return;
-    const sent=pending;
-    revision=result.revision;acknowledged=sent.generation;pending=null;
-    if(result.state&&result.team){
-      const active=state.active,serverState=snapshotOf(result.state);metadata(result);remoteBase=serverState;
-      try{
-        const merged=generation===acknowledged?serverState:mergeVisible(snapshotOf(sent.state),serverState,snapshotOf(state));
-        state=validateState({...merged,active});render();
-      }catch(e){conflict=true;remember();reportSync("Изменения одной карточки конфликтуют. Скачайте свою копию перед обновлением.",{retry:false,reload:true});return;}
-    }
+    const sent=pending,active=state.active,serverState=snapshotOf(result.state);
+    metadata(result);revision=result.revision;acknowledged=sent.generation;pending=null;remoteBase=serverState;
+    try{
+      const merged=generation===acknowledged?serverState:mergeVisible(snapshotOf(sent.state),serverState,snapshotOf(state));
+      state=validateState({...merged,active});render();
+    }catch(e){conflict=true;remember();reportSync("Изменения одной карточки конфликтуют. Скачайте свою копию перед обновлением.",{retry:false,reload:true});return;}
     remember();clearSync();syncStatus(dirty()?"Сохранение…":"Сохранено","ok");
   }catch(e){
     if(mine!==epoch)return;
@@ -313,13 +306,13 @@ async function boot(){
   try{
     const result=await api("/api/me");
     if(me&&me.id!==result.user.id){authLost=true;reportSync("Учётная запись изменилась. Войдите заново.",{retry:false});return}
-    me=result.user;if(Array.isArray(result.directory))directory=result.directory;
+    me=result.user;if(Array.isArray(result.directory))directory=result.directory;readLegacyBoards();
     if(!loaded){try{if(sessionStorage.getItem("tasksviewer.scope.v2."+me.id)==="personal")scope="personal"}catch{}await loadScope(scope)}
   }catch(e){if(e.status===401){authLost=true;reportSync("Вход завершён. Откройте страницу входа.",{retry:false})}else reportSync("Сервер недоступен. Повторите попытку.",{retry:true})}
   finally{booting=false}
 }
 async function tick(){
-  if(!REMOTE||loading||sending||polling||conflict||authLost)return;
+  if(loading||sending||polling||conflict||authLost)return;
   if(!me||!loaded){await boot();return}
   if(dirty()){await flush();return}
   if(draft||dragged)return;
@@ -341,19 +334,14 @@ async function tick(){
     else reportSync("Нет связи с сервером.",{retry:true,exportCopy:false});
   }finally{polling=false}
 }
-try{
-  const raw=localStorage.getItem(STORE);
-  if(raw)legacyState=validateState(JSON.parse(raw));
-  if(!REMOTE)state=legacyState||initial();
-}catch(e){if(!REMOTE){state=initial();storageBlocked=true;banner("Не удалось прочитать сохранённые данные. Исходное хранилище не будет перезаписано.");}else banner("Старые локальные данные не удалось прочитать. Они не удалены.");}
-function save(){
-  if(REMOTE){
-    generation++;remember();syncStatus("Сохранение…");void flush();return false;
-  }
-  if(storageBlocked)return false;
-  try{localStorage.setItem(STORE,JSON.stringify(state));return true}
-  catch(e){banner("Не удалось сохранить данные в браузере. Экспортируйте JSON, чтобы не потерять изменения.");return false}
+// Read the old browser snapshot only for the original administrator, and never write it.
+function readLegacyBoards(){
+  if(legacyChecked||me?.id!=="admin")return;
+  legacyChecked=true;
+  try{const raw=localStorage.getItem(LEGACY_STORE);if(raw)legacyState=validateState(JSON.parse(raw));}
+  catch{banner("Не удалось прочитать старые локальные доски. Исходные данные не изменены.");}
 }
+function save(){generation++;remember();syncStatus("Сохранение…");void flush();}
 let toastTimer;
 function notify(msg){$("toast").textContent=msg;$("toast").hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").hidden=true,2600)}
 function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node}
@@ -364,22 +352,22 @@ function findCard(id,b=board()){if(!b)return null;for(const col of b.columns){co
 function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function dateText(s){return s?s.split("-").reverse().join("."):""}
 function filters(){return {q:$("search").value.trim().toLocaleLowerCase(),p:$("priority-filter").value,d:$("date-filter").value}}
-function matches(t){const {q,p,d}=filters();return !t.archived&& (!q||[t.title,t.description,t.assignee,...t.labels,...t.checklist.map(x=>x.text)].join(" ").toLocaleLowerCase().includes(q))&&(!p||t.priority===p)&&(!d||(d==="overdue"?t.due&&t.due<today()&&!t.done:d==="today"?t.due===today():!!t.due))}
+function matches(t){const {q,p,d}=filters();return !t.archived&& (!q||[t.title,t.description,assigneeName(t),...t.labels,...t.checklist.map(x=>x.text)].join(" ").toLocaleLowerCase().includes(q))&&(!p||t.priority===p)&&(!d||(d==="overdue"?t.due&&t.due<today()&&!t.done:d==="today"?t.due===today():!!t.due))}
 function resetFilters(){$("search").value="";$("priority-filter").value="";$("date-filter").value=""}
 function namePrompt(title,old="",max=120){const value=prompt(title,old);if(value===null)return null;const clean=value.trim();if(!clean||clean.length>max){notify("Введите название длиной до "+max+" символов.");return null}return clean}
-function changed(msg){const ok=save();render();if(msg)notify(msg+(REMOTE?" · синхронизация":ok?"":" — не сохранено на диск"))}
-function newBoard(){if(!workspaceWritable())return;const title=namePrompt("Название новой доски");if(!title)return;if(viewMode)closeView();if(state.boards.length>=100){notify("Достигнут предел досок");return}const b=makeBoard(title);if(teamEnabled)permissions[b.id]="editor";state.boards.push(b);state.active=b.id;resetFilters();changed("Доска создана")}
+function changed(msg){save();render();if(msg)notify(msg)}
+function newBoard(){if(!workspaceWritable())return;const title=namePrompt("Название новой доски");if(!title)return;if(viewMode)closeView();if(state.boards.length>=100){notify("Достигнут предел досок");return}const b=makeBoard(title);permissions[b.id]="editor";state.boards.push(b);state.active=b.id;resetFilters();changed("Доска создана")}
 function render(){updateAccess();renderViews();const nav=$("boards");nav.replaceChildren();for(const b of state.boards.filter(b=>!b.archived)){const btn=button(b.title,"board-link"+(!viewMode&&b.id===state.active?" active":""),()=>{if(viewMode)closeView();state.active=b.id;resetFilters();render()});if(!viewMode&&b.id===state.active)btn.setAttribute("aria-current","page");nav.append(btn)}
 const b=board(),head=$("board-header");head.replaceChildren();$("toolbar").hidden=!b;$("toolbar").style.display=b?"":"none";
 if(!b){const empty=el("div","empty");empty.append(el("h2","",workspaceWritable()?"Создайте первую доску":"Досок пока нет"),el("p","","Организуйте задачи по этапам работы."),button("Создать доску","primary workspace-write",newBoard));$("kanban").replaceChildren(empty);return}
-const tasks=b.columns.flatMap(c=>c.cards).filter(t=>!t.archived),heading=el("div","heading");heading.append(el("div","eyebrow",b.archived?"Архивная доска":b.department||"Доска"),el("h1","",b.title),el("p","subline",tasks.length+" задач · "+b.columns.length+" колонок"+(writable()?"":" · Только просмотр")));head.append(heading,writeButton("Переименовать","ghost",()=>{const title=namePrompt("Название доски",b.title);if(title){b.title=title;changed()}}),writeButton("Подразделение","ghost",()=>{const v=prompt("Подразделение или проект",b.department||"");if(v!==null&&v.length<=80){b.department=v.trim();changed("Подразделение обновлено")}}),writeButton(b.archived?"Восстановить":"В архив","ghost",()=>{if(confirm(b.archived?"Восстановить доску?":"Архивировать доску со всеми задачами?")){b.archived=!b.archived;if(b.archived)state.active=state.boards.find(x=>!x.archived)?.id||null;changed("Архив обновлён")}}));if(b.archived)head.append(writeButton("Удалить навсегда","ghost danger",()=>{if(confirm("Безвозвратно удалить доску «"+b.title+"» и вложения?")){state.boards=state.boards.filter(x=>x.id!==b.id);state.active=state.boards.find(x=>!x.archived)?.id||null;changed("Доска удалена")}}));if(teamEnabled&&scope==="shared"&&me?.role==="admin")head.append(button("Доступ","ghost",()=>openAccess(b.id)));renderColumns()}
+const tasks=b.columns.flatMap(c=>c.cards).filter(t=>!t.archived),heading=el("div","heading");heading.append(el("div","eyebrow",b.archived?"Архивная доска":b.department||"Доска"),el("h1","",b.title),el("p","subline",tasks.length+" задач · "+b.columns.length+" колонок"+(writable()?"":" · Только просмотр")));head.append(heading,writeButton("Переименовать","ghost",()=>{const title=namePrompt("Название доски",b.title);if(title){b.title=title;changed()}}),writeButton("Подразделение","ghost",()=>{const v=prompt("Подразделение или проект",b.department||"");if(v!==null&&v.length<=80){b.department=v.trim();changed("Подразделение обновлено")}}),writeButton(b.archived?"Восстановить":"В архив","ghost",()=>{if(confirm(b.archived?"Восстановить доску?":"Архивировать доску со всеми задачами?")){b.archived=!b.archived;if(b.archived)state.active=state.boards.find(x=>!x.archived)?.id||null;changed("Архив обновлён")}}));if(b.archived)head.append(writeButton("Удалить навсегда","ghost danger",()=>{if(confirm("Безвозвратно удалить доску «"+b.title+"» и вложения?")){state.boards=state.boards.filter(x=>x.id!==b.id);state.active=state.boards.find(x=>!x.archived)?.id||null;changed("Доска удалена")}}));if(scope==="shared"&&me?.role==="admin")head.append(button("Доступ","ghost",()=>openAccess(b.id)));renderColumns()}
 let dragged=null;
 function clearDrag(){dragged=null;document.querySelectorAll(".dragging,.drop-target,.drop-before").forEach(n=>n.classList.remove("dragging","drop-target","drop-before"))}
 function drop(col,before=null){if(!writable()){clearDrag();return}const b=board(),id=dragged,old=findCard(id,b),dest=b?.columns.find(x=>x.id===col);if(!old||!dest){clearDrag();return}const t=old.card,was=!!(t.done||old.col.done),will=dest.done?true:old.col.done?false:!!t.done;let next=null;try{if(will&&!was){checkCompletion(b,t);next=recurring(b,t)}}catch(e){clearDrag();notify(e.message);return}if(moveCard(b,id,col,before)){t.done=will;if(next)next.col.cards.push(next.card);clearDrag();changed("Задача перемещена")}else clearDrag()}
 function cardNode(t,col){const node=el("article","task"+((t.done||col.done)?" task-completed":""));node.draggable=writable();node.setAttribute("aria-label",t.title);node.dataset.id=t.id;
 if(t.labels.length){const tags=el("div","tags");t.labels.forEach(l=>tags.append(el("span","tag",l)));node.append(tags)}
 node.append(button(t.title,"task-title",()=>openTask(col.id,t.id)));
-const meta=el("div","meta");if(t.priority!=="none")meta.append(el("span","chip "+t.priority,priorityNames[t.priority]));if(t.done||col.done)meta.append(el("span","chip finished","✓ Выполнена"));if(t.due)meta.append(el("span","chip"+(t.due<today()&&!t.done&&!col.done?" overdue":""),"◷ "+dateText(t.due)));if(t.repeat&&t.repeat!=="none")meta.append(el("span","chip","↻"));if(t.dependsOn?.length)meta.append(el("span","chip","Связи: "+t.dependsOn.length));if(t.checklist.length)meta.append(el("span","chip","✓ "+t.checklist.filter(x=>x.done).length+"/"+t.checklist.length));if(t.comments.length)meta.append(el("span","chip","▤ "+t.comments.length));if(t.assigneeId||t.assignee)meta.append(el("span","chip avatar",personName(t.assigneeId)||t.assignee));if(meta.childNodes.length)node.append(meta);
+const meta=el("div","meta");if(t.priority!=="none")meta.append(el("span","chip "+t.priority,priorityNames[t.priority]));if(t.done||col.done)meta.append(el("span","chip finished","✓ Выполнена"));if(t.due)meta.append(el("span","chip"+(t.due<today()&&!t.done&&!col.done?" overdue":""),"◷ "+dateText(t.due)));if(t.repeat&&t.repeat!=="none")meta.append(el("span","chip","↻"));if(t.dependsOn?.length)meta.append(el("span","chip","Связи: "+t.dependsOn.length));if(t.checklist.length)meta.append(el("span","chip","✓ "+t.checklist.filter(x=>x.done).length+"/"+t.checklist.length));if(t.comments.length)meta.append(el("span","chip","▤ "+t.comments.length));if(assigneeName(t))meta.append(el("span","chip avatar",assigneeName(t)));if(meta.childNodes.length)node.append(meta);
 node.addEventListener("click",e=>{if(!e.target.closest("button"))openTask(col.id,t.id)});
 node.addEventListener("dragstart",e=>{if(!writable()){e.preventDefault();return}dragged=t.id;e.dataTransfer.setData("text/plain",t.id);e.dataTransfer.effectAllowed="move";node.classList.add("dragging")});node.addEventListener("dragend",clearDrag);
 node.addEventListener("dragover",e=>{if(!dragged||dragged===t.id)return;e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect="move";node.classList.add("drop-before")});node.addEventListener("dragleave",()=>node.classList.remove("drop-before"));node.addEventListener("drop",e=>{if(!dragged)return;e.preventDefault();e.stopPropagation();drop(col.id,t.id)});return node}
@@ -391,6 +379,8 @@ panel.addEventListener("dragover",e=>{if(!dragged)return;e.preventDefault();e.da
 root.append(writeButton("＋ Добавить колонку","add-column",()=>{if(b.columns.length>=100){notify("Достигнут предел колонок");return}const title=namePrompt("Название колонки");if(title){b.columns.push({id:uid(),title,done:false,cards:[]});changed("Колонка добавлена");root.scrollLeft=root.scrollWidth}}));root.scrollLeft=scroll}
 let draft=null;
 function personName(id){return directory.find(p=>p.id===id)?.name||""}
+function assigneeName(task){return task.assigneeId?(personName(task.assigneeId)||task.assignee||"Сотрудник недоступен"):(task.assignee||"")}
+function previousAssignee(task){const note=$("previous-assignee");note.hidden=!!$("task-person").value||!!task.assigneeId||!task.assignee;note.textContent=note.hidden?"":"Прежний исполнитель: "+task.assignee+" (без аккаунта)";}
 function selectOptions(id,items,selected,emptyLabel){
   const node=$(id);node.replaceChildren();
   if(emptyLabel!==undefined){const o=el("option","",emptyLabel);o.value="";node.append(o)}
@@ -425,24 +415,24 @@ function recurring(b,t){
 }
 function fillTaskExtras(b,t,col){
   const people=directory.map(p=>({id:p.id,label:p.name+(p.enabled?"":" (отключён)")}));for(const id of [t.assigneeId,...(t.collaborators||[]),...(t.watchers||[])].filter(Boolean))if(!people.some(p=>p.id===id))people.push({id,label:id+" (нет в справочнике)"});
-  $("person-field").hidden=!teamEnabled;$("collaborator-field").hidden=!teamEnabled;$("watcher-field").hidden=!teamEnabled;$("task-people-extra").hidden=!teamEnabled;$("task-people-extra").open=!!((t.collaborators||[]).length||(t.watchers||[]).length);$("task-planning-extra").open=!!(t.estimate||t.spent||(t.repeat&&t.repeat!=="none")||(t.dependsOn||[]).length||t.parentId);$("legacy-person-field").hidden=teamEnabled&&!!t.assigneeId;
-  selectOptions("task-person",people,t.assigneeId,"Не назначен");selectOptions("task-collaborators",people,t.collaborators||[]);selectOptions("task-watchers",people,t.watchers||[]);
+  $("task-people-extra").open=!!((t.collaborators||[]).length||(t.watchers||[]).length);$("task-planning-extra").open=!!(t.estimate||t.spent||(t.repeat&&t.repeat!=="none")||(t.dependsOn||[]).length||t.parentId);
+  selectOptions("task-person",people,t.assigneeId,"Не назначен");previousAssignee(t);selectOptions("task-collaborators",people,t.collaborators||[]);selectOptions("task-watchers",people,t.watchers||[]);
   $("task-start").value=t.start||"";$("task-estimate").value=String(t.estimate||0);$("task-spent").value=String(t.spent||0);$("task-repeat").value=t.repeat||"none";$("task-done").checked=!!(t.done||col.done);
   const cards=allCards(b).filter(x=>x.card.id!==t.id).map(x=>({id:x.card.id,label:x.card.title+(x.card.archived?" (архив)":"")}));
   selectOptions("task-depends",cards,t.dependsOn||[]);selectOptions("task-parent",cards,t.parentId,"Нет");
   const children=allCards(b).filter(x=>x.card.parentId===t.id);
   $("task-relation").textContent=children.length?"Подзадачи: "+children.map(x=>x.card.title).join(", "):"";
   $("delete-task").textContent=t.archived?"Восстановить":"В архив";$("purge-task").hidden=!t.archived;
-  $("task-details").hidden=!teamEnabled||!draft.id;$("task-creator").textContent="";$("task-history").replaceChildren();$("task-files").replaceChildren();$("file-upload").value="";
+  $("task-details").hidden=!draft.id;$("task-creator").textContent="";$("task-history").replaceChildren();$("task-files").replaceChildren();$("file-upload").value="";
 }
 function readTaskExtras(t,dest){
-  const assigneeId=teamEnabled?$("task-person").value:t.assigneeId||"";
-  return {assigneeId,assignee:personName(assigneeId)||$("task-assignee").value.trim(),collaborators:teamEnabled?selected("task-collaborators"):t.collaborators||[],watchers:teamEnabled?selected("task-watchers"):t.watchers||[],start:$("task-start").value,done:!!($("task-done").checked||dest.done),estimate:Number($("task-estimate").value||0),spent:Number($("task-spent").value||0),repeat:$("task-repeat").value,dependsOn:selected("task-depends"),parentId:$("task-parent").value};
+  const assigneeId=$("task-person").value;
+  return {assigneeId,assignee:assigneeId||t.assigneeId?"":t.assignee||"",collaborators:selected("task-collaborators"),watchers:selected("task-watchers"),start:$("task-start").value,done:!!($("task-done").checked||dest.done),estimate:Number($("task-estimate").value||0),spent:Number($("task-spent").value||0),repeat:$("task-repeat").value,dependsOn:selected("task-depends"),parentId:$("task-parent").value};
 }
 function cardUrl(route,d=draft){return route+"?actor="+encodeURIComponent(me.id)+"&scope="+encodeURIComponent(scope)+"&board="+encodeURIComponent(d.boardId)+"&card="+encodeURIComponent(d.id)}
 function stamp(value){const d=new Date(value);return Number.isNaN(d.getTime())?String(value||""):d.toLocaleString("ru-RU")}
 async function loadCardInfo(){
-  const target=draft;if(!teamEnabled||!target?.id)return;
+  const target=draft;if(!target?.id)return;
   try{
     const info=await api(cardUrl("/api/card-info",target));
     if(draft!==target)return;
@@ -472,9 +462,9 @@ $("upload-file").onclick=async()=>{
     if(draft===target){$("file-upload").value="";await loadCardInfo();notify("Вложение добавлено")}
   }catch(e){notify(e.message)}finally{$("upload-file").disabled=false}
 };
-$("task-person").onchange=()=>{$("task-assignee").value=personName($("task-person").value);$("legacy-person-field").hidden=!!$("task-person").value};
-function openTask(colId,id=null){if(!id&&!writable())return;const b=board(),col=b?.columns.find(x=>x.id===colId);if(!col)return;const existing=id?findCard(id,b):null;if(id&&!existing)return;if(!id&&col.cards.length>=2000){notify("Достигнут предел карточек");return}const task=existing?JSON.parse(JSON.stringify(existing.card)):makeCard("");draft={boardId:b.id,id,originalColumn:colId,task,offset:0};
-$("dialog-title").textContent=id?"Карточка задачи":"Новая карточка";$("task-title").value=task.title;$("task-desc").value=task.description;$("task-due").value=task.due;$("task-priority").value=task.priority;$("task-assignee").value=task.assignee;$("task-labels").value=task.labels.join(", ");$("task-column").replaceChildren(...b.columns.map(c=>{const o=el("option","",c.title);o.value=c.id;return o}));$("task-column").value=colId;$("check-input").value="";$("comment-input").value="";$("delete-task").hidden=!id;$("move-up").hidden=!id;$("move-down").hidden=!id;fillTaskExtras(b,task,col);renderDraft();for(const id of ["task-title","task-desc","task-due","task-priority","task-assignee","task-labels","task-column","task-person","task-collaborators","task-watchers","task-start","task-done","task-estimate","task-spent","task-repeat","task-depends","task-parent"]){$(id).disabled=!writable()}$("cancel-task").textContent=writable()?"Отмена":"Закрыть";$("task-dialog").showModal();updateAccess();if(writable())$("task-title").focus();else $("close-dialog").focus();void loadCardInfo()}
+$("task-person").onchange=()=>{if(draft)previousAssignee(draft.task)};
+function openTask(colId,id=null){if(!id&&!writable())return;const b=board(),col=b?.columns.find(x=>x.id===colId);if(!col)return;const existing=id?findCard(id,b):null;if(id&&!existing)return;if(!id&&col.cards.length>=2000){notify("Достигнут предел карточек");return}const task=existing?JSON.parse(JSON.stringify(existing.card)):makeCard("");draft={boardId:b.id,id,task,offset:0};
+$("dialog-title").textContent=id?"Карточка задачи":"Новая карточка";$("task-title").value=task.title;$("task-desc").value=task.description;$("task-due").value=task.due;$("task-priority").value=task.priority;$("task-labels").value=task.labels.join(", ");$("task-column").replaceChildren(...b.columns.map(c=>{const o=el("option","",c.title);o.value=c.id;return o}));$("task-column").value=colId;$("check-input").value="";$("comment-input").value="";$("delete-task").hidden=!id;$("move-up").hidden=!id;$("move-down").hidden=!id;fillTaskExtras(b,task,col);renderDraft();for(const id of ["task-title","task-desc","task-due","task-priority","task-labels","task-column","task-person","task-collaborators","task-watchers","task-start","task-done","task-estimate","task-spent","task-repeat","task-depends","task-parent"]){$(id).disabled=!writable()}$("cancel-task").textContent=writable()?"Отмена":"Закрыть";$("task-dialog").showModal();updateAccess();if(writable())$("task-title").focus();else $("close-dialog").focus();void loadCardInfo()}
 function renderDraft(){if(!draft)return;const t=draft.task,cl=$("checklist");cl.replaceChildren();$("check-progress").textContent=t.checklist.length?t.checklist.filter(x=>x.done).length+"/"+t.checklist.length:"";t.checklist.forEach(item=>{const row=el("div","check-row"),check=el("input");check.type="checkbox";check.checked=item.done;check.disabled=!writable();check.setAttribute("aria-label",item.text);check.addEventListener("change",()=>{item.done=check.checked;renderDraft()});row.append(check,el("span",item.done?"done":"",item.text),writeButton("✕","icon danger",()=>{t.checklist=t.checklist.filter(x=>x.id!==item.id);renderDraft()},"Удалить пункт "+item.text));cl.append(row)});
 const comments=$("comments");comments.replaceChildren();t.comments.forEach(c=>{const n=el("div","comment");const d=new Date(c.date);const author=draft.info?.authors.find(a=>a.comment===c.id);n.append(el("small","",(author?author.actor_name+" · ":"")+(Number.isNaN(d.getTime())?c.date:d.toLocaleString("ru-RU"))),document.createTextNode(c.text));comments.append(n)})}
 function addCheck(){if(!writable())return;const val=$("check-input").value.trim();if(!draft||!val)return;if(draft.task.checklist.length>=200){notify("Достигнут предел пунктов");return}draft.task.checklist.push({id:uid(),text:val,done:false});$("check-input").value="";renderDraft();$("check-input").focus()}
@@ -503,7 +493,7 @@ function appendImported(incoming){
   });
   const next=validateState({version:1,active:copies[0]?.id||state.active,boards:[...state.boards,...copies]});
   if(new Blob([JSON.stringify(next)]).size>5*1024*1024)throw Error("Рабочее пространство превысит 5 МБ");
-  if(teamEnabled)for(const b of copies)permissions[b.id]="editor";state=next;resetFilters();changed("Доски добавлены");
+  for(const b of copies)permissions[b.id]="editor";state=next;resetFilters();changed("Доски добавлены");
 }
 $("import").onclick=()=>{if(workspaceWritable())$("import-file").click();$("top-actions").open=false};
 $("import-file").onchange=async e=>{
@@ -513,16 +503,12 @@ $("import-file").onchange=async e=>{
     if(file.size>5*1024*1024)throw Error("Файл больше 5 МБ");
     const incoming=validateState(JSON.parse(await file.text()));
     if(mine!==epoch||!workspaceWritable())return;
-    if(REMOTE){
-      if(confirm("Добавить "+incoming.boards.length+" досок в "+(scope==="shared"?"общее":"личное")+" пространство? Существующие доски не будут удалены."))appendImported(incoming);
-    }else if(confirm("Заменить текущие доски содержимым файла?")){
-      state=incoming;storageBlocked=false;$("banner").hidden=true;resetFilters();changed("Доски импортированы");
-    }
+    if(confirm("Добавить "+incoming.boards.length+" досок в "+(scope==="shared"?"общее":"личное")+" пространство? Существующие доски не будут удалены."))appendImported(incoming);
   }catch(err){notify("Импорт отклонён: "+err.message)}
 };
 $("legacy-import").onclick=()=>{
   $("top-actions").open=false;
-  if(!REMOTE||!workspaceWritable()||me?.id!=="admin"||!legacyState)return;
+  if(!workspaceWritable()||me?.id!=="admin"||!legacyState)return;
   if(confirm("Добавить "+legacyState.boards.length+" локальных досок в "+(scope==="shared"?"общее":"личное")+" пространство? Повторный перенос создаст копии. Исходные данные останутся в браузере.")){
     try{appendImported(legacyState)}catch(e){notify(e.message)}
   }
@@ -531,8 +517,8 @@ let viewToken=0,calendarMonth=new Date(new Date().getFullYear(),new Date().getMo
 const viewLabels={home:"Главная",my:"Мои задачи",calendar:"Календарь",inbox:"Уведомления",analytics:"Аналитика",archive:"Архив и корзина",history:"История",templates:"Шаблоны",settings:"Настройки",security:"Журнал безопасности"};
 function renderViews(){
   const root=$("views"),secondary=$("secondary-views");root.replaceChildren();secondary.replaceChildren();
-  root.hidden=secondary.hidden=!teamEnabled;
-  if(!teamEnabled)return;
+  root.hidden=secondary.hidden=!loaded;
+  if(!loaded)return;
   for(const [title,modes] of [["Работа",["home","my","calendar","inbox"]],["Управление",["analytics","archive","history","templates"]],["Настройки",["settings","security"]]]){
     const group=el("div","nav-group");group.append(el("div","side-heading",title));
     for(const mode of modes){
@@ -545,14 +531,14 @@ function renderViews(){
   }
 }
 function beginView(title){
-  const token=++viewToken,page=$("overview-dialog");
+  const token=++viewToken,page=$("overview-page");
   $("overview-title").textContent=title;$("overview-content").replaceChildren(el("p","muted","Загрузка…"));
   $("board-page").hidden=true;page.hidden=false;render();
   $("overview-title").focus();
   return token;
 }
 function closeView(){
-  viewToken++;viewMode="";$("overview-dialog").hidden=true;$("board-page").hidden=false;render();
+  viewToken++;viewMode="";$("overview-page").hidden=true;$("board-page").hidden=false;render();
 }
 $("overview-close").onclick=closeView;
 function viewError(token,e){if(token===viewToken)$("overview-content").replaceChildren(el("p","overdue-text",e.message||"Не удалось загрузить данные"))}
@@ -577,7 +563,7 @@ function taskTable(tasks){
   const tbody=el("tbody");
   for(const t of [...tasks].sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999")||a.title.localeCompare(b.title)).slice(0,1000)){
     const row=el("tr"),title=el("td"),link=button(t.title,"ghost",()=>void jumpTask(t));title.append(link,el("div","muted",t.board+" · "+(t.scope==="personal"?"Личная":"Общая")));
-    row.append(title,el("td","",personName(t.assigneeId)||t.assignee||"—"),el("td",overdue(t)?"overdue-text":"",t.due?dateText(t.due):"—"),el("td","",taskStatus(t)));tbody.append(row)
+    row.append(title,el("td","",assigneeName(t)||"—"),el("td",overdue(t)?"overdue-text":"",t.due?dateText(t.due):"—"),el("td","",taskStatus(t)));tbody.append(row)
   }
   table.append(tbody);wrap.append(table);
   if(!tasks.length)wrap.append(el("p","muted","Нет задач"));
@@ -592,7 +578,7 @@ function metrics(tasks){
 }
 function csvCell(value){let text=String(value??"");if(/^[\s]*[=+\-@\t\r]/.test(text))text="'"+text;return '"'+text.replaceAll('"','""')+'"'}
 function downloadReport(tasks){
-  const rows=[["Доска","Пространство","Подразделение","Задача","Ответственный","Начало","Срок","Статус","Приоритет","План (мин)","Факт (мин)"],...tasks.map(t=>[t.board,t.scope==="personal"?"Личная":"Общая",t.department,t.title,personName(t.assigneeId)||t.assignee,t.start,t.due,taskStatus(t),priorityNames[t.priority]||t.priority,t.estimate,t.spent])];
+  const rows=[["Доска","Пространство","Подразделение","Задача","Ответственный","Начало","Срок","Статус","Приоритет","План (мин)","Факт (мин)"],...tasks.map(t=>[t.board,t.scope==="personal"?"Личная":"Общая",t.department,t.title,assigneeName(t),t.start,t.due,taskStatus(t),priorityNames[t.priority]||t.priority,t.estimate,t.spent])];
   const url=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(csvCell).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
   const link=el("a");link.href=url;link.download="tasksviewer-report-"+today()+".csv";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
@@ -605,7 +591,7 @@ function showAnalytics(root,data,home=false){
   const redraw=()=>{
     const tasks=get();body.replaceChildren(metrics(tasks));
     const workloads=new Map();
-    for(const t of tasks.filter(t=>!t.done)){const name=personName(t.assigneeId)||t.assignee||"Не назначен";workloads.set(name,(workloads.get(name)||0)+1)}
+    for(const t of tasks.filter(t=>!t.done)){const name=assigneeName(t)||"Не назначен";workloads.set(name,(workloads.get(name)||0)+1)}
     const list=el("div","view-section");list.append(el("h3","","Загрузка сотрудников"));
     const max=Math.max(1,...workloads.values());
     for(const [name,n] of [...workloads].sort((a,b)=>b[1]-a[1])){const card=el("div","view-card"),line=el("div","detail-row");line.append(el("span","grow",name),el("strong","",String(n)));const track=el("div","bar-track"),fill=el("div","bar-fill");fill.style.width=(100*n/max)+"%";track.append(fill);card.append(line,track);list.append(card)}
@@ -671,7 +657,7 @@ function createTemplate(title,columns){
   if(state.boards.length>=100){notify("Достигнут предел досок");return}
   const name=namePrompt("Название новой доски",title);if(!name)return;
   const b={id:uid(),title:name,department:"",archived:false,columns:columns.map((col,i)=>({id:uid(),title:typeof col==="string"?col:col.title,done:typeof col==="string"?i===columns.length-1:!!col.done,cards:[]}))};
-  if(teamEnabled)permissions[b.id]="editor";
+  permissions[b.id]="editor";
   state.boards.push(b);state.active=b.id;closeView();resetFilters();changed("Доска создана по шаблону")
 }
 function showTemplates(root){
@@ -734,7 +720,7 @@ function showSettings(root){
   root.append(form);
 }
 async function openView(mode){
-  if(!teamEnabled||!me||dirty()||draft||sending){notify("Сначала дождитесь сохранения изменений");return}
+  if(!loaded||!me||dirty()||draft||sending){notify("Сначала дождитесь сохранения изменений");return}
   viewMode=mode;const token=beginView(viewLabels[mode]||"Рабочее пространство"),root=$("overview-content");
   try{
     if(mode==="templates"||mode==="settings"){root.replaceChildren();if(mode==="templates")showTemplates(root);else showSettings(root);return}
@@ -754,7 +740,7 @@ async function openView(mode){
   }catch(e){viewError(token,e)}
 }
 async function openAccess(id){
-  if(!teamEnabled||me?.role!=="admin"||scope!=="shared"||dirty()||draft||sending){notify("Дождитесь сохранения изменений");return}
+  if(!loaded||me?.role!=="admin"||scope!=="shared"||dirty()||draft||sending){notify("Дождитесь сохранения изменений");return}
   viewMode="access";const token=beginView("Доступ к доске"),root=$("overview-content");
   const url=actorQuery("/api/access?board="+encodeURIComponent(id));
   try{
@@ -780,7 +766,7 @@ $("members-link").onclick=()=>{if(!dirty()&&!draft)location.assign("/members");e
 $("sync-retry").onclick=()=>{if(!loaded)void boot();else if(dirty())void flush();else void tick()};
 $("sync-export").onclick=()=>$("export").click();
 $("sync-reload").onclick=()=>{if(draft){notify("Закройте карточку");return}if(!dirty()||confirm("Несохранённые изменения будут отброшены. Вы скачали свою копию?")){if(viewMode)closeView();void loadScope(scope,{discard:true})}};
-if(REMOTE){
+if(SERVER_PAGE){
   $("space-scope").hidden=false;$("sync-status").hidden=false;syncStatus("Загрузка…");
   window.addEventListener("beforeunload",e=>{if(dirty()||draft){e.preventDefault();e.returnValue=""}});
   window.addEventListener("online",()=>void tick());
@@ -790,7 +776,7 @@ if(REMOTE){
   render();void boot();setInterval(()=>void tick(),5000);
   if(typeof EventSource==="function"){const stream=new EventSource("/api/events");stream.addEventListener("change",()=>void tick());}
   if(typeof navigator!=="undefined"&&"serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
-}else{if(!storageBlocked)save();render();}
+}else{render();banner("Откройте TasksViewer через адрес сервера. Автономный режим больше не поддерживается.");}
 
 </script>
 </body>
