@@ -286,4 +286,18 @@ function teamStore(store){
   }
   return {read,write,directory,getAccess,setAccess,overview,history,inbox,markSeen,cardInfo,upload,file,removeFile,security,securityLog};
 }
-module.exports={teamStore,mergeBoard,mergeVisible,MAX_FILE,failure};
+// The browser uses exactly the same pure validation and merge functions as
+// the server. No independent copy to maintain and no additional runtime asset.
+function renderModel(html){
+  const marker="/* TASKSVIEWER_MODEL */";
+  if(html.split(marker).length!==2)throw Error("Board model marker not found or duplicated");
+  const source=[
+    validateState.toString(),
+    "const eq="+eq.toString()+";",
+    "const byId="+byId.toString()+";",
+    failure.toString(),mergeValue.toString(),mergeBoard.toString(),mergeVisible.toString()
+  ].join("\n");
+  if(/<\/script/i.test(source))throw Error("Invalid browser model");
+  return html.replace(marker,()=>source);
+}
+module.exports={teamStore,renderModel,MAX_FILE,failure};
